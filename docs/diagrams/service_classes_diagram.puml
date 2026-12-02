@@ -268,16 +268,37 @@ package "WorkerDispatcher" {
   Buffer ..> WorkerManager : <<callback>> on_buffer_updated
 }
 
+class InfluxDB <<external>> {
+  +/api/v2/write(org, bucket, precision=ns): 204
+}
+class PagerDuty <<external>> {
+  +/v2/enqueue(routing_key, event_action, dedup_key): 202
+}
+
 package "WorkerService" {
+  enum ServiceMode { EMULATED\nHYBRID\nREAL }
+  enum AnomalyMode { PROBABILISTIC\nTHRESHOLD }
   class WorkerSettings <<BaseSettings>> {
     +worker_id: int
     +priority: int
     +mean_service_time: float
+    +service_mode: ServiceMode
+    +anomaly_mode: AnomalyMode
     +anomaly_prob: float
+    +anomaly_cpu_threshold: float
+    +anomaly_ram_threshold: float
+    +anomaly_sigma: float
+    +anomaly_window: int
+    +anomaly_min_samples: int
     +dispatcher_url: str
     +worker_url: str
     +db_url: str
+    +influx_token: str
+    +influx_org: str
+    +influx_bucket: str
     +pagerduty_url: str
+    +pagerduty_routing_key: str
+    +pagerduty_source: str
   }
   class WorkerApp <<FastAPI>> {
     +lifespan(app): None
@@ -290,27 +311,61 @@ package "WorkerService" {
     -_dispatcher_url: str
     -_worker_url: str
     -_mean_service_time: float
-    -_anomaly_prob: float
+    -_service_mode: ServiceMode
     -_busy: bool
     -_task: Optional<Task>
     -_db: TimeSeriesDbClient
     -_alerts: AlertClient
+    -_detector: AnomalyDetector
     +busy: bool
     +register(): None
     +run(bid: Bid): None
     +shutdown(): None
     -_serve(bid: Bid): None
-    -_emulate_service(): float
-    -_is_anomaly(metrics: Metrics): bool
-    -_anomaly_metric(metrics: Metrics): str
+    -_process(bid: Bid): None
+    -_sample_service_time(): float
     -_report_idle(task_id: int, t_service: float): None
   }
-  class TimeSeriesDbClient { -_db_url: str\n+write(bid: Bid): None }
-  class AlertClient { -_pagerduty_url: str\n+create_incident(bid: Bid, metric: str): str }
+  class AnomalyDetector {
+    -_mode: AnomalyMode
+    -_probability: float
+    -_thresholds: dict<str, float>
+    -_sigma: float
+    -_window: int
+    -_min_samples: int
+    -_history: dict<str, dict<str, deque<float>>>
+    +check(source_name: str, metrics: Metrics): Optional<str>
+    -_is_anomaly(name: str, value: float, samples: deque<float>): bool
+    -_max_metric(metrics: Metrics): str
+  }
+  class TimeSeriesDbClient {
+    -_db_url: str
+    -_token: str
+    -_org: str
+    -_bucket: str
+    -_timeout: float
+    +write(bid: Bid): None
+    -_to_line_protocol(bid: Bid): str
+    -_escape_tag(value: str): str
+  }
+  class AlertClient {
+    -_pagerduty_url: str
+    -_routing_key: str
+    -_source: str
+    -_timeout: float
+    +create_incident(bid: Bid, metric: str): str
+  }
   WorkerSettings ..> WorkerApp
+  WorkerSettings ..> ServiceMode
+  WorkerSettings ..> AnomalyMode
   WorkerApp ..> Worker : Depends(get_worker)
   Worker --> TimeSeriesDbClient : _db
   Worker --> AlertClient : _alerts
+  Worker --> AnomalyDetector : _detector
+  Worker --> ServiceMode : _service_mode
+  AnomalyDetector --> AnomalyMode
+  TimeSeriesDbClient ..> InfluxDB : line protocol over HTTP
+  AlertClient ..> PagerDuty : Events API v2
   WorkerClient ..> WorkerBidDTO : push
   WorkerClient ..> WorkerApp : POST /process (202 / 409)
   Worker ..> WorkerRegistration : POST /register

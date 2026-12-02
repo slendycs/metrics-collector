@@ -5,15 +5,17 @@ from typing import Optional
 
 from httpx import AsyncClient, HTTPError
 
-from models import Bid, Metrics, WorkerRegistration, WorkerStatus, WorkerStatusUpdate
+from models import Bid, WorkerRegistration, WorkerStatus, WorkerStatusUpdate
 
+from worker.anomaly import AnomalyDetector
 from worker.clients.alerts import AlertClient
 from worker.clients.timeseries import TimeSeriesDbClient
 from worker.config.logger import logger
+from worker.enums import ServiceMode
 
 
 class Worker:
-    """Воркер-прибор: принимает заявку, эмулирует обслуживание и освобождается"""
+    """Воркер-прибор: принимает заявку, обслуживает её и освобождается"""
 
     _REGISTER_ENDPOINT: str = '/register'
     _UPDATE_STATUS_ENDPOINT: str = '/update-status'
@@ -24,20 +26,22 @@ class Worker:
         worker_id: int,
         priority: int,
         mean_service_time: float,
-        anomaly_prob: float,
+        service_mode: ServiceMode,
         dispatcher_url: str,
         worker_url: str,
         db_client: TimeSeriesDbClient,
         alerts_client: AlertClient,
+        detector: AnomalyDetector,
     ) -> None:
         self._id = worker_id
         self._priority = priority
         self._mean_service_time = mean_service_time
-        self._anomaly_prob = anomaly_prob
+        self._service_mode = service_mode
         self._dispatcher_url = dispatcher_url.rstrip('/')
         self._worker_url = worker_url
         self._db = db_client
         self._alerts = alerts_client
+        self._detector = detector
         self._busy = False
         self._task: Optional[asyncio.Task] = None
 
@@ -79,25 +83,30 @@ class Worker:
             await asyncio.gather(self._task, return_exceptions=True)
 
     async def _serve(self, bid: Bid) -> None:
+        """Обслуживает заявку в соответствии с выбранным режимом"""
         started = monotonic()
+        target = 0.0
         t_service = 0.0
         try:
-            t_service = await self._emulate_service()
+            if self._service_mode in (ServiceMode.EMULATED, ServiceMode.HYBRID):
+                target = self._sample_service_time()
 
-            try:
-                await self._db.write(bid)
-            except HTTPError as err:
-                logger.warning(f'Failed to write bid {bid.id} to time series DB: {err}')
+            if self._service_mode == ServiceMode.EMULATED:
+                # ПЗ1: модельное время обслуживания, реальная работа — после него
+                await asyncio.sleep(target)
 
-            if self._is_anomaly(bid.stats):
-                metric = self._anomaly_metric(bid.stats)
-                try:
-                    incident_id = await self._alerts.create_incident(bid, metric)
-                    logger.warning(
-                        f'Anomaly in bid {bid.id} ({metric}), incident {incident_id}'
-                    )
-                except HTTPError as err:
-                    logger.warning(f'Failed to create incident for bid {bid.id}: {err}')
+            await self._process(bid)
+
+            if self._service_mode == ServiceMode.HYBRID:
+                # Реальная работа, но не быстрее выборки Exp(ПЗ1)
+                elapsed = monotonic() - started
+                if elapsed < target:
+                    await asyncio.sleep(target - elapsed)
+
+            if self._service_mode == ServiceMode.EMULATED:
+                t_service = target
+            else:
+                t_service = max(0.0, monotonic() - started)
         except asyncio.CancelledError:
             raise
         except Exception as err:  # noqa: BLE001 - воркер не должен падать
@@ -108,23 +117,28 @@ class Worker:
             if bid.id is not None:
                 await self._report_idle(bid.id, duration)
 
-    async def _emulate_service(self) -> float:
-        """ПЗ1: время обслуживания ~ Exp(1 / mean_service_time)"""
-        delay = random.expovariate(1.0 / self._mean_service_time)
-        started = monotonic()
-        await asyncio.sleep(delay)
-        return max(0.0, monotonic() - started)
+    async def _process(self, bid: Bid) -> None:
+        """Реальная работа: запись метрик, поиск аномалии, создание инцидента"""
+        try:
+            await self._db.write(bid)
+        except HTTPError as err:
+            logger.warning(f'Failed to write bid {bid.id} to time series DB: {err}')
 
-    def _is_anomaly(self, metrics: Metrics) -> bool:
-        """Случайная аномалия с вероятностью `anomaly_prob`"""
-        return random.random() < self._anomaly_prob
+        metric = self._detector.check(bid.source_name, bid.stats)
+        if metric is None:
+            return
 
-    @staticmethod
-    def _anomaly_metric(metrics: Metrics) -> str:
-        return max(
-            (('cpu_load', metrics.cpu_load), ('ram_load', metrics.ram_load)),
-            key=lambda item: item[1],
-        )[0]
+        try:
+            incident_id = await self._alerts.create_incident(bid, metric)
+            logger.warning(
+                f'Anomaly in bid {bid.id} ({metric}), incident {incident_id}'
+            )
+        except HTTPError as err:
+            logger.warning(f'Failed to create incident for bid {bid.id}: {err}')
+
+    def _sample_service_time(self) -> float:
+        """ПЗ1: выборка времени обслуживания ~ Exp(1 / mean_service_time)"""
+        return random.expovariate(1.0 / self._mean_service_time)
 
     async def _report_idle(self, task_id: int, t_service: float) -> None:
         payload = WorkerStatusUpdate(

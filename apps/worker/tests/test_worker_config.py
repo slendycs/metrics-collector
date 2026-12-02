@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 from models import LogLevel
 from worker.config.config import Settings
+from worker.enums import AnomalyMode, ServiceMode
 
 
 def _make_settings(**overrides) -> Settings:
@@ -11,7 +12,6 @@ def _make_settings(**overrides) -> Settings:
         "worker_id": 1,
         "priority": 1,
         "mean_service_time": 1.0,
-        "anomaly_prob": 0.0,
         "dispatcher_url": "http://dispatcher.test",
         "worker_url": "http://worker.test",
     }
@@ -21,14 +21,31 @@ def _make_settings(**overrides) -> Settings:
 
 class TestWorkerConfig:
     @pytest.mark.unit
-    @allure.title("Значения БД, PagerDuty, логгера и uvicorn по умолчанию [UNIT]")
+    @allure.title("Значения по умолчанию для режимов и аномалий [UNIT]")
     def test_defaults(self):
         with allure.step("Создать настройки с обязательными полями"):
             settings = _make_settings()
 
-        with allure.step("Проверить пустые внешние адреса"):
+        with allure.step("Проверить режимы обслуживания и аномалий"):
+            assert settings.service_mode is ServiceMode.EMULATED
+            assert settings.anomaly_mode is AnomalyMode.PROBABILISTIC
+            assert settings.anomaly_prob == 0.05
+            assert settings.anomaly_cpu_threshold == 90.0
+            assert settings.anomaly_ram_threshold == 90.0
+            assert settings.anomaly_sigma == 3.0
+            assert settings.anomaly_window == 20
+            assert settings.anomaly_min_samples == 5
+
+        with allure.step("Проверить пустые внешние адреса и токены"):
             assert settings.db_url == ""
+            assert settings.influx_token == ""
             assert settings.pagerduty_url == ""
+            assert settings.pagerduty_routing_key == ""
+
+        with allure.step("Проверить значения по умолчанию InfluxDB и PagerDuty"):
+            assert settings.influx_org == ""
+            assert settings.influx_bucket == "metrics"
+            assert settings.pagerduty_source == "metrics-collector"
 
         with allure.step("Проверить уровень логирования и параметры uvicorn"):
             assert settings.log_level is LogLevel.INFO
@@ -36,41 +53,104 @@ class TestWorkerConfig:
             assert settings.uvicorn_port == 8002
 
     @pytest.mark.unit
-    @allure.title("Настройки принимают корректные обязательные значения [UNIT]")
+    @allure.title("Настройки принимают корректные значения всех полей [UNIT]")
     def test_accepts_valid_values(self):
         with allure.step("Создать настройки с нестандартными значениями"):
             settings = _make_settings(
                 worker_id=5,
                 priority=3,
                 mean_service_time=2.5,
+                service_mode="real",
+                anomaly_mode="threshold",
                 anomaly_prob=0.5,
+                anomaly_cpu_threshold=80.0,
+                anomaly_ram_threshold=85.0,
+                anomaly_sigma=2.0,
+                anomaly_window=10,
+                anomaly_min_samples=3,
                 dispatcher_url="http://dispatcher.env.test",
                 worker_url="http://worker.env.test",
                 db_url="http://db.test",
-                pagerduty_url="http://pager.test",
+                influx_token="tok",
+                influx_org="metrics-org",
+                influx_bucket="custom",
+                pagerduty_url="http://pager.test/v2/enqueue",
+                pagerduty_routing_key="rk",
+                pagerduty_source="custom-src",
                 log_level="DEBUG",
             )
 
-        with allure.step("Проверить сохранённые значения"):
+        with allure.step("Проверить сохранённые режимы и параметры аномалий"):
+            assert settings.service_mode is ServiceMode.REAL
+            assert settings.anomaly_mode is AnomalyMode.THRESHOLD
+            assert settings.anomaly_prob == 0.5
+            assert settings.anomaly_cpu_threshold == 80.0
+            assert settings.anomaly_ram_threshold == 85.0
+            assert settings.anomaly_sigma == 2.0
+            assert settings.anomaly_window == 10
+            assert settings.anomaly_min_samples == 3
+
+        with allure.step("Проверить внешние адреса и параметры клиентов"):
             assert settings.worker_id == 5
             assert settings.priority == 3
             assert settings.mean_service_time == 2.5
-            assert settings.anomaly_prob == 0.5
-            assert settings.dispatcher_url == "http://dispatcher.env.test"
-            assert settings.worker_url == "http://worker.env.test"
             assert settings.db_url == "http://db.test"
-            assert settings.pagerduty_url == "http://pager.test"
+            assert settings.influx_token == "tok"
+            assert settings.influx_org == "metrics-org"
+            assert settings.influx_bucket == "custom"
+            assert settings.pagerduty_url == "http://pager.test/v2/enqueue"
+            assert settings.pagerduty_routing_key == "rk"
+            assert settings.pagerduty_source == "custom-src"
             assert settings.log_level is LogLevel.DEBUG
 
     @pytest.mark.unit
-    @allure.title("Настройки принимают граничные worker_id и priority {value} [UNIT]")
+    @allure.title("anomaly_prob больше не обязателен [UNIT]")
+    def test_anomaly_prob_is_optional(self):
+        with allure.step("Создать настройки без anomaly_prob"):
+            settings = _make_settings()
+
+        with allure.step("Проверить значение по умолчанию"):
+            assert settings.anomaly_prob == 0.05
+
+    @pytest.mark.unit
     @pytest.mark.parametrize(
-        "value",
+        ("field", "value"),
         [
-            pytest.param(1, id="min"),
-            pytest.param(100, id="large"),
+            pytest.param("service_mode", "emulated", id="emulated"),
+            pytest.param("service_mode", "hybrid", id="hybrid"),
+            pytest.param("service_mode", "real", id="real"),
+            pytest.param("anomaly_mode", "probabilistic", id="probabilistic"),
+            pytest.param("anomaly_mode", "threshold", id="threshold"),
         ],
     )
+    @allure.title("Настройки принимают {field}={value} [UNIT]")
+    def test_accepts_modes(self, field, value):
+        with allure.step(f"Создать настройки с {field}={value}"):
+            settings = _make_settings(**{field: value})
+
+        with allure.step("Проверить сохранённое значение режима"):
+            assert getattr(settings, field) == value
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("service_mode", "fast", id="service-mode"),
+            pytest.param("anomaly_mode", "random", id="anomaly-mode"),
+        ],
+    )
+    @allure.title("Настройки отклоняют {field}={value} [UNIT]")
+    def test_rejects_invalid_modes(self, field, value):
+        with allure.step(f"Попытаться создать настройки с {field}={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(**{field: value})
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "value",
+        [pytest.param(1, id="min"), pytest.param(100, id="large")],
+    )
+    @allure.title("Настройки принимают граничные worker_id и priority {value} [UNIT]")
     def test_accepts_positive_ids_and_priority(self, value):
         with allure.step(f"Создать настройки с worker_id={value} и priority={value}"):
             settings = _make_settings(worker_id=value, priority=value)
@@ -83,10 +163,7 @@ class TestWorkerConfig:
     @allure.title("Настройки принимают граничные anomaly_prob {value} [UNIT]")
     @pytest.mark.parametrize(
         "value",
-        [
-            pytest.param(0.0, id="min"),
-            pytest.param(1.0, id="max"),
-        ],
+        [pytest.param(0.0, id="min"), pytest.param(1.0, id="max")],
     )
     def test_accepts_boundary_anomaly_prob(self, value):
         with allure.step(f"Создать настройки с anomaly_prob={value}"):
@@ -96,35 +173,47 @@ class TestWorkerConfig:
             assert settings.anomaly_prob == value
 
     @pytest.mark.unit
-    @allure.title("Настройки отклоняют worker_id={value} [UNIT]")
     @pytest.mark.parametrize(
-        "value",
-        [
-            pytest.param(0, id="zero"),
-            pytest.param(-1, id="negative"),
-        ],
+        "value", [pytest.param(0, id="zero"), pytest.param(-1, id="negative")]
     )
+    @allure.title("Настройки отклоняют worker_id={value} [UNIT]")
     def test_rejects_non_positive_worker_id(self, value):
         with allure.step(f"Попытаться создать настройки с worker_id={value}"):
             with pytest.raises(ValidationError):
                 _make_settings(worker_id=value)
 
     @pytest.mark.unit
-    @allure.title("Настройки отклоняют priority={value} [UNIT]")
     @pytest.mark.parametrize(
-        "value",
-        [
-            pytest.param(0, id="zero"),
-            pytest.param(-1, id="negative"),
-        ],
+        "value", [pytest.param(0, id="zero"), pytest.param(-1, id="negative")]
     )
+    @allure.title("Настройки отклоняют priority={value} [UNIT]")
     def test_rejects_non_positive_priority(self, value):
         with allure.step(f"Попытаться создать настройки с priority={value}"):
             with pytest.raises(ValidationError):
                 _make_settings(priority=value)
 
     @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "value", [pytest.param(0, id="zero"), pytest.param(-1.0, id="negative")]
+    )
     @allure.title("Настройки отклоняют mean_service_time={value} [UNIT]")
+    def test_rejects_non_positive_mean_service_time(self, value):
+        with allure.step(f"Попытаться создать настройки с mean_service_time={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(mean_service_time=value)
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "value",
+        [pytest.param(-0.1, id="below-zero"), pytest.param(1.1, id="above-one")],
+    )
+    @allure.title("Настройки отклоняют anomaly_prob={value} [UNIT]")
+    def test_rejects_out_of_range_anomaly_prob(self, value):
+        with allure.step(f"Попытаться создать настройки с anomaly_prob={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(anomaly_prob=value)
+
+    @pytest.mark.unit
     @pytest.mark.parametrize(
         "value",
         [
@@ -132,34 +221,51 @@ class TestWorkerConfig:
             pytest.param(-1.0, id="negative"),
         ],
     )
-    def test_rejects_non_positive_mean_service_time(self, value):
-        with allure.step(f"Попытаться создать настройки с mean_service_time={value}"):
+    @allure.title("Настройки отклоняют anomaly_sigma={value} [UNIT]")
+    def test_rejects_non_positive_sigma(self, value):
+        with allure.step(f"Попытаться создать настройки с anomaly_sigma={value}"):
             with pytest.raises(ValidationError):
-                _make_settings(mean_service_time=value)
+                _make_settings(anomaly_sigma=value)
 
     @pytest.mark.unit
-    @allure.title("Настройки отклоняют anomaly_prob={value} [UNIT]")
     @pytest.mark.parametrize(
-        "value",
+        "value", [pytest.param(0, id="zero"), pytest.param(-1, id="negative")]
+    )
+    @allure.title("Настройки отклоняют anomaly_window={value} [UNIT]")
+    def test_rejects_invalid_window(self, value):
+        with allure.step(f"Попытаться создать настройки с anomaly_window={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(anomaly_window=value)
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "value", [pytest.param(0, id="zero"), pytest.param(-1, id="negative")]
+    )
+    @allure.title("Настройки отклоняют anomaly_min_samples={value} [UNIT]")
+    def test_rejects_invalid_min_samples(self, value):
+        with allure.step(f"Попытаться создать настройки с anomaly_min_samples={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(anomaly_min_samples=value)
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "field",
         [
-            pytest.param(-0.1, id="below-zero"),
-            pytest.param(1.1, id="above-one"),
+            pytest.param("anomaly_cpu_threshold", id="cpu"),
+            pytest.param("anomaly_ram_threshold", id="ram"),
         ],
     )
-    def test_rejects_out_of_range_anomaly_prob(self, value):
-        with allure.step(f"Попытаться создать настройки с anomaly_prob={value}"):
+    @allure.title("Настройки отклоняют отрицательный порог {field} [UNIT]")
+    def test_rejects_negative_threshold(self, field):
+        with allure.step(f"Попытаться создать настройки с {field}=-1"):
             with pytest.raises(ValidationError):
-                _make_settings(anomaly_prob=value)
+                _make_settings(**{field: -1.0})
 
     @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "port", [pytest.param(1, id="min"), pytest.param(65535, id="max")]
+    )
     @allure.title("Настройки принимают граничный порт uvicorn {port} [UNIT]")
-    @pytest.mark.parametrize(
-        "port",
-        [
-            pytest.param(1, id="min"),
-            pytest.param(65535, id="max"),
-        ],
-    )
     def test_accepts_boundary_uvicorn_port(self, port):
         with allure.step(f"Создать настройки с портом {port}"):
             settings = _make_settings(uvicorn_port=port)
@@ -168,32 +274,27 @@ class TestWorkerConfig:
             assert settings.uvicorn_port == port
 
     @pytest.mark.unit
-    @allure.title("Настройки отклоняют недопустимый порт uvicorn {port} [UNIT]")
     @pytest.mark.parametrize(
-        "port",
-        [
-            pytest.param(0, id="zero"),
-            pytest.param(65536, id="too-large"),
-        ],
+        "port", [pytest.param(0, id="zero"), pytest.param(65536, id="too-large")]
     )
+    @allure.title("Настройки отклоняют недопустимый порт uvicorn {port} [UNIT]")
     def test_rejects_invalid_uvicorn_port(self, port):
         with allure.step(f"Попытаться создать настройки с портом {port}"):
             with pytest.raises(ValidationError):
                 _make_settings(uvicorn_port=port)
 
     @pytest.mark.unit
-    @allure.title("Настройки требуют обязательные поля [UNIT]")
     @pytest.mark.parametrize(
         "field",
         [
             pytest.param("worker_id", id="worker-id"),
             pytest.param("priority", id="priority"),
             pytest.param("mean_service_time", id="mean-service-time"),
-            pytest.param("anomaly_prob", id="anomaly-prob"),
             pytest.param("dispatcher_url", id="dispatcher-url"),
             pytest.param("worker_url", id="worker-url"),
         ],
     )
+    @allure.title("Настройки требуют обязательное поле {field} [UNIT]")
     def test_requires_mandatory_fields(self, monkeypatch, field):
         with allure.step("Убрать одноимённую переменную окружения"):
             monkeypatch.delenv(field.upper(), raising=False)
@@ -203,7 +304,6 @@ class TestWorkerConfig:
                 "worker_id": 1,
                 "priority": 1,
                 "mean_service_time": 1.0,
-                "anomaly_prob": 0.0,
                 "dispatcher_url": "http://dispatcher.test",
                 "worker_url": "http://worker.test",
             }
@@ -218,6 +318,8 @@ class TestWorkerConfig:
             monkeypatch.setenv("WORKER_ID", "7")
             monkeypatch.setenv("PRIORITY", "2")
             monkeypatch.setenv("MEAN_SERVICE_TIME", "3.5")
+            monkeypatch.setenv("SERVICE_MODE", "hybrid")
+            monkeypatch.setenv("ANOMALY_MODE", "threshold")
             monkeypatch.setenv("ANOMALY_PROB", "0.25")
             monkeypatch.setenv("DISPATCHER_URL", "http://dispatcher.env.test")
             monkeypatch.setenv("WORKER_URL", "http://worker.env.test")
@@ -232,6 +334,8 @@ class TestWorkerConfig:
             assert settings.worker_id == 7
             assert settings.priority == 2
             assert settings.mean_service_time == 3.5
+            assert settings.service_mode is ServiceMode.HYBRID
+            assert settings.anomaly_mode is AnomalyMode.THRESHOLD
             assert settings.anomaly_prob == 0.25
             assert settings.dispatcher_url == "http://dispatcher.env.test"
             assert settings.worker_url == "http://worker.env.test"
@@ -247,6 +351,8 @@ class TestWorkerConfig:
                 "WORKER_ID",
                 "PRIORITY",
                 "MEAN_SERVICE_TIME",
+                "SERVICE_MODE",
+                "ANOMALY_MODE",
                 "ANOMALY_PROB",
                 "DISPATCHER_URL",
                 "WORKER_URL",
@@ -262,6 +368,8 @@ class TestWorkerConfig:
                 "WORKER_ID=4\n"
                 "PRIORITY=2\n"
                 "MEAN_SERVICE_TIME=2\n"
+                "SERVICE_MODE=real\n"
+                "ANOMALY_MODE=threshold\n"
                 "ANOMALY_PROB=0.1\n"
                 "DISPATCHER_URL=http://dispatcher.file.test\n"
                 "WORKER_URL=http://worker.file.test\n"
@@ -278,6 +386,8 @@ class TestWorkerConfig:
             assert settings.worker_id == 4
             assert settings.priority == 2
             assert settings.mean_service_time == 2.0
+            assert settings.service_mode is ServiceMode.REAL
+            assert settings.anomaly_mode is AnomalyMode.THRESHOLD
             assert settings.anomaly_prob == 0.1
             assert settings.dispatcher_url == "http://dispatcher.file.test"
             assert settings.worker_url == "http://worker.file.test"

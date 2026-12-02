@@ -29,8 +29,8 @@ component "Сервис статистики (ОР1, ОД3)" as ST
 interface "POST /intake/take\nPOST /webhooks/reject\nPOST /task-status" as IStat
 interface "GET /summary\nGET /precision\nGET /timeline" as IRep
 
-database "БД временных рядов" as TSDB
-cloud "PagerDuty" as PD
+database "InfluxDB\nline protocol / HTTP API v2" as TSDB
+cloud "PagerDuty\nEvents API v2" as PD
 actor "Оператор" as OP
 
 A1 -( ICollect
@@ -53,12 +53,21 @@ IProc - W1
 IProc - W2
 IProc - W3
 
-W1 ..> TSDB : write
-W2 ..> TSDB : write
-W3 ..> TSDB : write
+W1 ..> TSDB : write (line protocol)
+W2 ..> TSDB : write (line protocol)
+W3 ..> TSDB : write (line protocol)
 W1 ..> PD : create_incident
 W2 ..> PD : create_incident
 W3 ..> PD : create_incident
+
+note bottom of W1
+  SERVICE_MODE:
+  emulated — t_обсл ~ Exp(ПЗ1)
+  hybrid — реальная работа + добор до Exp
+  real — фактическое время работы
+  ANOMALY_MODE:
+  probabilistic | threshold (порог + z-score)
+end note
 
 DP -( IStat : PutResultDTO\n(accepted, bid_id, seq, slot)
 DV -( IStat

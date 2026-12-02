@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from models import WorkerRegistration, WorkerStatus, WorkerStatusUpdate
+from worker.enums import ServiceMode
 
 _HTTP_ERROR = httpx.HTTPStatusError(
     "500 Server Error",
@@ -23,14 +24,24 @@ def _mock_http_client(response):
     return client
 
 
+def _detector(metric=None):
+    """Собирает мок детектора, возвращающий заданную метрику аномалии."""
+    detector = MagicMock()
+    detector.check = MagicMock(return_value=metric)
+    return detector
+
+
 class TestWorker:
     @pytest.mark.unit
     @allure.title("Конструктор воркера сохраняет поля и убирает слеш из URL [UNIT]")
     def test_initial_state(self, worker_factory):
         with allure.step("Создать воркера с завершающим слешем у dispatcher_url"):
+            detector = _detector()
             worker = worker_factory(
                 worker_id=4,
                 priority=2,
+                service_mode=ServiceMode.REAL,
+                detector=detector,
                 dispatcher_url="http://dispatcher.test/",
                 worker_url="http://worker.test",
             )
@@ -39,6 +50,8 @@ class TestWorker:
             assert worker.busy is False
             assert worker._id == 4
             assert worker._priority == 2
+            assert worker._service_mode is ServiceMode.REAL
+            assert worker._detector is detector
             assert worker._dispatcher_url == "http://dispatcher.test"
             assert worker._worker_url == "http://worker.test"
             assert worker._task is None
@@ -144,89 +157,174 @@ class TestWorker:
 
     @pytest.mark.unit
     @pytest.mark.asyncio
-    @allure.title("_serve пишет заявку в БД и отчитывается об освобождении [UNIT]")
-    async def test_serve_success_reports_idle(
-        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
+    @allure.title("Режим EMULATED спит по Exp(ПЗ1) и берёт модельное время [UNIT]")
+    async def test_serve_emulated_uses_model_time(
+        self, worker_factory, fake_db_client, bid_factory
     ):
-        with allure.step("Подготовить успешную обработку без аномалии"):
+        with allure.step("Подготовить воркера в режиме EMULATED"):
             worker = worker_factory(
-                db_client=fake_db_client,
-                alerts_client=fake_alert_client,
+                mean_service_time=2.0,
+                service_mode=ServiceMode.EMULATED,
+                detector=_detector(None),
             )
-            worker._emulate_service = AsyncMock(return_value=0.7)
-            worker._is_anomaly = MagicMock(return_value=False)
             worker._report_idle = AsyncMock()
             bid = bid_factory(id=15)
 
-        with allure.step("Выполнить обработку заявки"):
-            await worker._serve(bid)
-
-        with allure.step("Проверить запись в БД и отчёт об освобождении"):
-            fake_db_client.write.assert_awaited_once_with(bid)
-            worker._report_idle.assert_awaited_once_with(bid.id, pytest.approx(0.7))
-
-        with allure.step("Проверить, что воркер освободился и инцидент не создавался"):
-            assert worker.busy is False
-            fake_alert_client.create_incident.assert_not_awaited()
-
-    @pytest.mark.unit
-    @pytest.mark.asyncio
-    @allure.title("_serve создаёт инцидент с аномальной метрикой [UNIT]")
-    async def test_serve_creates_incident_on_anomaly(
-        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
-    ):
-        with allure.step("Подготовить аномальную обработку"):
-            worker = worker_factory(
-                db_client=fake_db_client,
-                alerts_client=fake_alert_client,
-            )
-            worker._emulate_service = AsyncMock(return_value=0.2)
-            worker._is_anomaly = MagicMock(return_value=True)
-            worker._anomaly_metric = MagicMock(return_value="ram_load")
-            worker._report_idle = AsyncMock()
-            bid = bid_factory(id=16)
-
-        with allure.step("Выполнить обработку заявки"):
-            await worker._serve(bid)
-
-        with allure.step("Проверить создание инцидента с выбранной метрикой"):
-            fake_alert_client.create_incident.assert_awaited_once_with(bid, "ram_load")
-
-        with allure.step("Проверить отчёт об освобождении"):
-            worker._report_idle.assert_awaited_once_with(bid.id, pytest.approx(0.2))
-
-    @pytest.mark.unit
-    @pytest.mark.asyncio
-    @allure.title("_serve переживает ошибку записи в БД и отчитывается idle [UNIT]")
-    async def test_serve_survives_db_error(
-        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
-    ):
-        with allure.step("Подготовить БД, падающую на записи"):
-            fake_db_client.write.side_effect = _HTTP_ERROR
-            worker = worker_factory(
-                db_client=fake_db_client,
-                alerts_client=fake_alert_client,
-            )
-            worker._emulate_service = AsyncMock(return_value=0.3)
-            worker._is_anomaly = MagicMock(return_value=False)
-            worker._report_idle = AsyncMock()
-            bid = bid_factory(id=17)
-
-        with allure.step("Выполнить обработку при ошибке БД"):
-            with patch("worker.worker.logger") as logger:
+        with allure.step("Обслужить заявку с детерминированной выборкой"):
+            with (
+                patch("worker.worker.random.expovariate", return_value=0.5) as expo,
+                patch("worker.worker.asyncio.sleep", new=AsyncMock()) as sleep,
+                patch("worker.worker.monotonic", return_value=10.0),
+            ):
                 await worker._serve(bid)
 
-        with allure.step("Проверить warning и отчёт об освобождении"):
-            logger.warning.assert_called_once()
-            worker._report_idle.assert_awaited_once_with(bid.id, pytest.approx(0.3))
+        with allure.step("Проверить закон генерации и модельное время сна"):
+            expo.assert_called_once_with(1.0 / 2.0)
+            sleep.assert_awaited_once_with(0.5)
+
+        with allure.step("Проверить запись в БД и отчёт с модельным временем"):
+            fake_db_client.write.assert_awaited_once_with(bid)
+            worker._report_idle.assert_awaited_once_with(15, pytest.approx(0.5))
 
         with allure.step("Проверить освобождение воркера"):
             assert worker.busy is False
 
     @pytest.mark.unit
     @pytest.mark.asyncio
-    @allure.title("_serve переживает ошибку алерта и отчитывается idle [UNIT]")
-    async def test_serve_survives_alert_error(
+    @allure.title("Режим HYBRID не быстрее Exp(ПЗ1) и берёт фактическое время [UNIT]")
+    async def test_serve_hybrid_waits_out_remainder(
+        self, worker_factory, fake_db_client, bid_factory
+    ):
+        with allure.step("Подготовить воркера в режиме HYBRID"):
+            worker = worker_factory(
+                mean_service_time=2.0,
+                service_mode=ServiceMode.HYBRID,
+                detector=_detector(None),
+            )
+            worker._report_idle = AsyncMock()
+            bid = bid_factory(id=16)
+
+        with allure.step("Обслужить заявку, когда реальная работа короче выборки"):
+            with (
+                patch("worker.worker.random.expovariate", return_value=0.5),
+                patch("worker.worker.asyncio.sleep", new=AsyncMock()) as sleep,
+                patch(
+                    "worker.worker.monotonic",
+                    side_effect=[10.0, 10.2, 10.4],
+                ),
+            ):
+                await worker._serve(bid)
+
+        with allure.step("Проверить досыпание остатка модельного времени"):
+            sleep.assert_awaited_once_with(pytest.approx(0.3))
+
+        with allure.step("Проверить отчёт с фактическим временем обслуживания"):
+            worker._report_idle.assert_awaited_once_with(16, pytest.approx(0.4))
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("Режим REAL не спит и берёт фактическое время [UNIT]")
+    async def test_serve_real_uses_actual_time(
+        self, worker_factory, fake_db_client, bid_factory
+    ):
+        with allure.step("Подготовить воркера в режиме REAL"):
+            worker = worker_factory(
+                service_mode=ServiceMode.REAL,
+                detector=_detector(None),
+            )
+            worker._report_idle = AsyncMock()
+            bid = bid_factory(id=17)
+
+        with allure.step("Обслужить заявку с подменённым таймером"):
+            with (
+                patch("worker.worker.random.expovariate") as expo,
+                patch("worker.worker.asyncio.sleep", new=AsyncMock()) as sleep,
+                patch("worker.worker.monotonic", side_effect=[10.0, 10.7]),
+            ):
+                await worker._serve(bid)
+
+        with allure.step("Проверить отсутствие выборки и сна"):
+            expo.assert_not_called()
+            sleep.assert_not_awaited()
+
+        with allure.step("Проверить запись в БД и отчёт с фактическим временем"):
+            fake_db_client.write.assert_awaited_once_with(bid)
+            worker._report_idle.assert_awaited_once_with(17, pytest.approx(0.7))
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("_process пишет заявку в БД и не ищет аномалию без неё [UNIT]")
+    async def test_process_writes_and_skips_alert(
+        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
+    ):
+        with allure.step("Подготовить детектор без аномалии"):
+            worker = worker_factory(
+                db_client=fake_db_client,
+                alerts_client=fake_alert_client,
+                detector=_detector(None),
+            )
+            bid = bid_factory(id=30)
+
+        with allure.step("Выполнить реальную обработку"):
+            await worker._process(bid)
+
+        with allure.step("Проверить запись метрик в БД"):
+            fake_db_client.write.assert_awaited_once_with(bid)
+
+        with allure.step("Проверить вызов детектора с источником и метриками"):
+            worker._detector.check.assert_called_once_with(bid.source_name, bid.stats)
+
+        with allure.step("Проверить отсутствие инцидента"):
+            fake_alert_client.create_incident.assert_not_awaited()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("_process создаёт инцидент по аномальной метрике [UNIT]")
+    async def test_process_creates_incident(
+        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
+    ):
+        with allure.step("Подготовить детектор с аномалией cpu_load"):
+            worker = worker_factory(
+                db_client=fake_db_client,
+                alerts_client=fake_alert_client,
+                detector=_detector("cpu_load"),
+            )
+            bid = bid_factory(id=31)
+
+        with allure.step("Выполнить реальную обработку"):
+            await worker._process(bid)
+
+        with allure.step("Проверить создание инцидента с метрикой"):
+            fake_alert_client.create_incident.assert_awaited_once_with(bid, "cpu_load")
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("Ошибка БД не мешает детектору и алерту [UNIT]")
+    async def test_process_survives_db_error_but_alerts(
+        self, worker_factory, fake_db_client, fake_alert_client, bid_factory
+    ):
+        with allure.step("Подготовить падающую запись в БД и аномалию"):
+            fake_db_client.write.side_effect = _HTTP_ERROR
+            worker = worker_factory(
+                db_client=fake_db_client,
+                alerts_client=fake_alert_client,
+                detector=_detector("ram_load"),
+            )
+            bid = bid_factory(id=32)
+
+        with allure.step("Выполнить обработку при ошибке БД"):
+            with patch("worker.worker.logger") as logger:
+                await worker._process(bid)
+
+        with allure.step("Проверить warning об ошибке БД и создание инцидента"):
+            messages = [call.args[0] for call in logger.warning.call_args_list]
+            assert any("Failed to write" in message for message in messages)
+            fake_alert_client.create_incident.assert_awaited_once_with(bid, "ram_load")
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("_process переживает ошибку алерта [UNIT]")
+    async def test_process_survives_alert_error(
         self, worker_factory, fake_db_client, fake_alert_client, bid_factory
     ):
         with allure.step("Подготовить аномалию с падающим PagerDuty"):
@@ -234,36 +332,97 @@ class TestWorker:
             worker = worker_factory(
                 db_client=fake_db_client,
                 alerts_client=fake_alert_client,
+                detector=_detector("cpu_load"),
             )
-            worker._emulate_service = AsyncMock(return_value=0.4)
-            worker._is_anomaly = MagicMock(return_value=True)
-            worker._anomaly_metric = MagicMock(return_value="cpu_load")
-            worker._report_idle = AsyncMock()
-            bid = bid_factory(id=18)
+            bid = bid_factory(id=33)
 
         with allure.step("Выполнить обработку при ошибке алерта"):
             with patch("worker.worker.logger") as logger:
+                await worker._process(bid)
+
+        with allure.step("Проверить warning и отсутствие исключения"):
+            logger.warning.assert_called_once()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("_serve освобождает воркер при ошибке БД и отчитывается idle [UNIT]")
+    async def test_serve_reports_idle_on_db_error(
+        self, worker_factory, fake_db_client, bid_factory
+    ):
+        with allure.step("Подготовить падающую БД и режим EMULATED"):
+            fake_db_client.write.side_effect = _HTTP_ERROR
+            worker = worker_factory(
+                mean_service_time=1.0,
+                service_mode=ServiceMode.EMULATED,
+                db_client=fake_db_client,
+                detector=_detector(None),
+            )
+            worker._report_idle = AsyncMock()
+            bid = bid_factory(id=34)
+
+        with allure.step("Обслужить заявку при ошибке БД"):
+            with (
+                patch("worker.worker.random.expovariate", return_value=0.3),
+                patch("worker.worker.asyncio.sleep", new=AsyncMock()),
+                patch("worker.worker.monotonic", return_value=10.0),
+                patch("worker.worker.logger") as logger,
+            ):
                 await worker._serve(bid)
 
         with allure.step("Проверить warning и отчёт об освобождении"):
             logger.warning.assert_called_once()
-            worker._report_idle.assert_awaited_once_with(bid.id, pytest.approx(0.4))
+            worker._report_idle.assert_awaited_once_with(34, pytest.approx(0.3))
+
+        with allure.step("Проверить освобождение воркера"):
+            assert worker.busy is False
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("_serve освобождает воркер при ошибке алерта [UNIT]")
+    async def test_serve_reports_idle_on_alert_error(
+        self, worker_factory, fake_alert_client, bid_factory
+    ):
+        with allure.step("Подготовить аномалию с падающим алертом"):
+            fake_alert_client.create_incident.side_effect = _HTTP_ERROR
+            worker = worker_factory(
+                service_mode=ServiceMode.REAL,
+                alerts_client=fake_alert_client,
+                detector=_detector("cpu_load"),
+            )
+            worker._report_idle = AsyncMock()
+            bid = bid_factory(id=35)
+
+        with allure.step("Обслужить заявку при ошибке алерта"):
+            with (
+                patch("worker.worker.monotonic", side_effect=[10.0, 10.4]),
+                patch("worker.worker.logger") as logger,
+            ):
+                await worker._serve(bid)
+
+        with allure.step("Проверить warning и отчёт об освобождении"):
+            logger.warning.assert_called_once()
+            worker._report_idle.assert_awaited_once_with(35, pytest.approx(0.4))
+
+        with allure.step("Проверить освобождение воркера"):
+            assert worker.busy is False
 
     @pytest.mark.unit
     @pytest.mark.asyncio
     @allure.title("_serve пробрасывает CancelledError и освобождает воркер [UNIT]")
-    async def test_serve_propagates_cancelled_error(
-        self, worker_factory, bid_factory
-    ):
-        with allure.step("Подготовить отмену во время обслуживания"):
-            worker = worker_factory()
-            worker._emulate_service = AsyncMock(side_effect=asyncio.CancelledError)
+    async def test_serve_propagates_cancelled_error(self, worker_factory, bid_factory):
+        with allure.step("Подготовить отмену во время реальной работы"):
+            worker = worker_factory(
+                service_mode=ServiceMode.REAL,
+                detector=_detector(None),
+            )
+            worker._process = AsyncMock(side_effect=asyncio.CancelledError)
             worker._report_idle = AsyncMock()
-            bid = bid_factory(id=19)
+            bid = bid_factory(id=36)
 
         with allure.step("Вызвать _serve и ожидать CancelledError"):
-            with pytest.raises(asyncio.CancelledError):
-                await worker._serve(bid)
+            with patch("worker.worker.monotonic", side_effect=[10.0, 10.3]):
+                with pytest.raises(asyncio.CancelledError):
+                    await worker._serve(bid)
 
         with allure.step("Проверить освобождение и отчёт об освобождении"):
             assert worker.busy is False
@@ -272,17 +431,21 @@ class TestWorker:
     @pytest.mark.unit
     @pytest.mark.asyncio
     @allure.title("_serve логирует неожиданную ошибку и отчитывается idle [UNIT]")
-    async def test_serve_logs_unexpected_error(
-        self, worker_factory, bid_factory
-    ):
-        with allure.step("Подготовить исключение в эмуляции обслуживания"):
-            worker = worker_factory()
-            worker._emulate_service = AsyncMock(side_effect=RuntimeError("boom"))
+    async def test_serve_logs_unexpected_error(self, worker_factory, bid_factory):
+        with allure.step("Подготовить исключение в реальной обработке"):
+            worker = worker_factory(
+                service_mode=ServiceMode.REAL,
+                detector=_detector(None),
+            )
+            worker._process = AsyncMock(side_effect=RuntimeError("boom"))
             worker._report_idle = AsyncMock()
-            bid = bid_factory(id=20)
+            bid = bid_factory(id=37)
 
         with allure.step("Выполнить обработку при исключении"):
-            with patch("worker.worker.logger") as logger:
+            with (
+                patch("worker.worker.monotonic", side_effect=[10.0, 10.1]),
+                patch("worker.worker.logger") as logger,
+            ):
                 await worker._serve(bid)
 
         with allure.step("Проверить запись error и отчёт об освобождении"):
@@ -294,67 +457,41 @@ class TestWorker:
 
     @pytest.mark.unit
     @pytest.mark.asyncio
-    @allure.title("_emulate_service спит по закону Exp(ПЗ1) и возвращает время [UNIT]")
-    async def test_emulate_service_uses_exponential_delay(self, worker_factory):
-        with allure.step("Подготовить детерминированные задержку и время"):
-            worker = worker_factory(mean_service_time=2.0)
-
-        with allure.step("Выполнить эмуляцию обслуживания"):
-            with (
-                patch("worker.worker.random.expovariate", return_value=0.5) as expo,
-                patch("worker.worker.asyncio.sleep", new=AsyncMock()) as sleep,
-                patch("worker.worker.monotonic", side_effect=[10.0, 10.3]),
-            ):
-                elapsed = await worker._emulate_service()
-
-        with allure.step("Проверить параметр распределения и длительность сна"):
-            expo.assert_called_once_with(1.0 / 2.0)
-            sleep.assert_awaited_once_with(0.5)
-
-        with allure.step("Проверить измеренную длительность"):
-            assert elapsed == pytest.approx(0.3)
-
-    @pytest.mark.unit
-    @allure.title("_is_anomaly сравнивает random с anomaly_prob {prob} [UNIT]")
-    @pytest.mark.parametrize(
-        ("prob", "random_value", "expected"),
-        [
-            pytest.param(0.5, 0.49, True, id="below-threshold"),
-            pytest.param(0.5, 0.5, False, id="equal-threshold"),
-            pytest.param(0.0, 0.0, False, id="zero-prob"),
-            pytest.param(1.0, 0.99, True, id="full-prob"),
-        ],
-    )
-    def test_is_anomaly_boundaries(self, worker_factory, prob, random_value, expected):
-        with allure.step("Подготовить воркера и значение random"):
-            worker = worker_factory(anomaly_prob=prob)
-
-        with allure.step("Сравнить результат _is_anomaly"):
-            with patch("worker.worker.random.random", return_value=random_value):
-                assert worker._is_anomaly(MagicMock()) is expected
-
-    @pytest.mark.unit
-    @allure.title("_anomaly_metric выбирает {expected} по максимальной нагрузке [UNIT]")
-    @pytest.mark.parametrize(
-        ("cpu_load", "ram_load", "expected"),
-        [
-            pytest.param(80.0, 40.0, "cpu_load", id="cpu-higher"),
-            pytest.param(10.0, 90.0, "ram_load", id="ram-higher"),
-            pytest.param(50.0, 50.0, "cpu_load", id="equal-prefers-cpu"),
-        ],
-    )
-    def test_anomaly_metric(
-        self, worker_factory, metrics_factory, cpu_load, ram_load, expected
+    @allure.title("_serve не отчитывается idle для заявки без id [UNIT]")
+    async def test_serve_skips_report_without_bid_id(
+        self, worker_factory, bid_factory
     ):
-        with allure.step("Подготовить метрики с заданными нагрузками"):
-            worker = worker_factory()
-            metrics = metrics_factory(cpu_load=cpu_load, ram_load=ram_load)
+        with allure.step("Подготовить заявку без id"):
+            worker = worker_factory(
+                service_mode=ServiceMode.REAL,
+                detector=_detector(None),
+            )
+            worker._report_idle = AsyncMock()
+            bid = bid_factory(id=None)
 
-        with allure.step("Определить аномальную метрику"):
-            metric = worker._anomaly_metric(metrics)
+        with allure.step("Обслужить заявку без id"):
+            with patch("worker.worker.monotonic", side_effect=[10.0, 10.2]):
+                await worker._serve(bid)
 
-        with allure.step("Проверить выбранную метрику"):
-            assert metric == expected
+        with allure.step("Проверить отсутствие отчёта и освобождение воркера"):
+            worker._report_idle.assert_not_awaited()
+            assert worker.busy is False
+
+    @pytest.mark.unit
+    @allure.title("_sample_service_time берёт выборку Exp(1/mean) [UNIT]")
+    def test_sample_service_time_uses_exponential(self, worker_factory):
+        with allure.step("Подготовить воркера со средним временем 4"):
+            worker = worker_factory(mean_service_time=4.0)
+
+        with allure.step("Получить выборку при подменённом expovariate"):
+            with patch(
+                "worker.worker.random.expovariate", return_value=0.25
+            ) as expo:
+                value = worker._sample_service_time()
+
+        with allure.step("Проверить параметр распределения и результат"):
+            expo.assert_called_once_with(1.0 / 4.0)
+            assert value == pytest.approx(0.25)
 
     @pytest.mark.unit
     @pytest.mark.asyncio

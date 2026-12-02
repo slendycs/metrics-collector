@@ -3,9 +3,11 @@ import httpx
 import pytest
 
 from models import WorkerBidDTO
+from worker.anomaly import AnomalyDetector
 from worker.clients.alerts import AlertClient
 from worker.clients.timeseries import TimeSeriesDbClient
 from worker.config import get_worker
+from worker.enums import AnomalyMode, ServiceMode
 from worker.main import app
 from worker.worker import Worker
 
@@ -14,21 +16,33 @@ class TestWorkerServiceIntegration:
     @pytest.mark.integration
     @pytest.mark.asyncio
     @allure.title(
-        "Полный цикл /process записывает метрики и освобождает воркер [INTEGRATION]"
+        "Цикл /process пишет line protocol и создаёт инцидент через HTTP [INTEGRATION]"
     )
     async def test_full_process_cycle(self, http_server, bid_factory):
-        with allure.step("Направить клиентов воркера на локальный HTTP-сервер"):
+        with allure.step("Направить клиентов и диспетчер на локальный HTTP-сервер"):
             host, port = http_server.server_address[:2]
             base_url = f"http://{host}:{port}"
+            detector = AnomalyDetector(
+                mode=AnomalyMode.PROBABILISTIC,
+                probability=1.0,
+                cpu_threshold=90.0,
+                ram_threshold=90.0,
+                sigma=3.0,
+                window=20,
+                min_samples=5,
+            )
             worker = Worker(
                 worker_id=1,
                 priority=1,
                 mean_service_time=0.001,
-                anomaly_prob=0.0,
+                service_mode=ServiceMode.REAL,
                 dispatcher_url=base_url,
                 worker_url="http://worker.test",
-                db_client=TimeSeriesDbClient(base_url),
-                alerts_client=AlertClient(""),
+                db_client=TimeSeriesDbClient(
+                    base_url, token="tok", org="metrics", bucket="metrics"
+                ),
+                alerts_client=AlertClient(base_url + "/v2/enqueue", routing_key="rk"),
+                detector=detector,
             )
 
         with allure.step("Зарегистрировать воркера в диспетчере"):
@@ -60,18 +74,34 @@ class TestWorkerServiceIntegration:
         with allure.step("Собрать пути запросов, полученных сервером"):
             paths = [request["path"] for request in http_server.requests]
 
-        with allure.step("Проверить регистрацию, запись в БД и отчёт об освобождении"):
+        with allure.step("Проверить регистрацию и отчёт об освобождении"):
             assert "/register" in paths
-            assert "/write" in paths
             assert "/update-status" in paths
 
-        with allure.step("Проверить id в записанной заявке"):
+        with allure.step("Проверить запись метрик в InfluxDB по HTTP"):
             write_request = next(
                 request
                 for request in http_server.requests
-                if request["path"] == "/write"
+                if str(request["path"]).startswith("/api/v2/write")
             )
-            assert write_request["json"]["id"] == 77
+            assert "org=metrics" in str(write_request["path"])
+            assert "bucket=metrics" in str(write_request["path"])
+            body = write_request["body"]
+            assert isinstance(body, str)
+            assert body.startswith("server_metrics,source=agent-1,source_type=test ")
+            assert "cpu_load=12.5" in body
+            assert "ram_load=43.2" in body
+
+        with allure.step("Проверить создание инцидента PagerDuty по HTTP"):
+            alert_request = next(
+                request
+                for request in http_server.requests
+                if request["path"] == "/v2/enqueue"
+            )
+            payload = alert_request["json"]
+            assert payload["event_action"] == "trigger"
+            assert payload["dedup_key"] == "metrics-77"
+            assert payload["payload"]["severity"] == "warning"
 
         with allure.step("Проверить task_id в отчёте об освобождении"):
             status_request = next(

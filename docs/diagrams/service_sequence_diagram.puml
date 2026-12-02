@@ -9,7 +9,7 @@ participant "Buffer (DI)\nRedisBuffer + Lua" as BUF
 participant "Сервис статистики" as ST
 participant "ДВ\nWorkerManager\n(единственный экземпляр)" as DV
 participant "Воркер k\nWorker.run" as W
-database "БД временных рядов" as DB
+database "InfluxDB" as DB
 participant "PagerDuty" as PD
 actor "Оператор" as OP
 
@@ -123,13 +123,20 @@ end
 
 == Обработка заявки воркером (ПЗ1: t_обсл ~ Exp(1 / mean_service_time)) ==
 W -> W : run(bid) — принять и десериализовать пакет
-W -> W : _emulate_service() — выдержка по экспоненциальному закону
-W -> DB : write(bid)
-DB --> W : OK
-W -> W : _is_anomaly(metrics)
-opt обнаружена аномалия (длинный хвост ПЗ1)
-  W -> PD : create_incident(bid, metric)
-  PD --> W : incidentId
+alt SERVICE_MODE = emulated (модельный режим для экспериментов)
+  W -> W : _sample_service_time() + sleep — выдержка Exp(ПЗ1)
+  note over W : t_service = модельное время Exp(ПЗ1)
+else SERVICE_MODE = hybrid
+  note over W : t_service = max(фактическое время, выборка Exp(ПЗ1))
+else SERVICE_MODE = real
+  note over W : t_service = фактическое время реальной работы
+end
+W -> DB : POST /api/v2/write (line protocol, org, bucket)
+DB --> W : 204 No Content
+W -> W : AnomalyDetector.check(source_name, metrics)\n(probabilistic: вероятность; threshold: порог + z-score)
+opt обнаружена аномалия
+  W -> PD : POST /v2/enqueue (Events API v2, dedup_key)\ncreate_incident(bid, metric)
+  PD --> W : 202 Accepted / dedup_key
 end
 
 == Триггер Б2: воркер освободился ==

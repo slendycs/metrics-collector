@@ -44,7 +44,8 @@
 | `agent` | исходящий `POST /collect` | Собирает метрики и отправляет их с интервалом `uniform(min, max)` |
 | `intake` (ДП) | `POST /collect`, `GET /health` | Создаёт `Bid`, ставит в буфер (Д1ОЗ3/Д1ОО5), уведомляет статистику |
 | `dispatcher` (ДВ) | `POST /register`, `POST /update-status`, `GET /health` | Выбирает заявку из буфера (Д2Б4) и ставит на первый свободный воркер (Д2П1) |
-| `worker` | `POST /process`, `GET /health` | Принимает заявку (202) или отвечает 409, эмулирует `Exp(ПЗ1)`, пишет метрики в БД временных рядов, при аномалии создаёт инцидент PagerDuty |
+| `worker` | `POST /process`, `GET /health` | Принимает заявку (202) или отвечает 409, обслуживает её в режиме `emulated`/`hybrid`/`real`, пишет метрики в InfluxDB, при аномалии создаёт инцидент PagerDuty |
+| `influxdb` | HTTP API v2 | Хранит метрики, записанные воркерами (line protocol) |
 
 ## Запуск
 
@@ -60,6 +61,26 @@ uv run pytest
 Переменные окружения — в `.env.example`. Для ДВ дополнительно задаются
 `WATCHDOG_INTERVAL` (период watchdog, сек) и `TASK_TIMEOUT` (предельное время
 обработки заявки, сек). Для воркера — `WORKER_ID`, `PRIORITY`,
-`MEAN_SERVICE_TIME` (среднее время обслуживания, сек), `ANOMALY_PROB`,
-`DISPATCHER_URL`, `WORKER_URL`; пустые `DB_URL` и `PAGERDUTY_URL` включают
-эмуляцию записи и инцидента без внешних сервисов.
+`MEAN_SERVICE_TIME` (среднее время обслуживания, сек), `DISPATCHER_URL`,
+`WORKER_URL`, `DB_URL`, `INFLUX_TOKEN`, `INFLUX_ORG`, `INFLUX_BUCKET`,
+`PAGERDUTY_URL`, `PAGERDUTY_ROUTING_KEY`.
+
+### Режимы воркера
+
+- `SERVICE_MODE=emulated` — время обслуживания `Exp(1/mean_service_time)`, как
+  требует ПЗ1; запись в InfluxDB и алерты выполняются реально после выдержки.
+  Основной режим для имитационных экспериментов.
+- `SERVICE_MODE=hybrid` — реальная работа, но не быстрее выборки `Exp`; в
+  статистику идёт фактическое время. Компромисс для демонстрации.
+- `SERVICE_MODE=real` — `t_service` равен фактическому времени работы с
+  InfluxDB и PagerDuty. ПЗ1 при этом формально не соблюдается.
+- `ANOMALY_MODE=probabilistic` — случайная аномалия с вероятностью
+  `ANOMALY_PROB` (для модели).
+- `ANOMALY_MODE=threshold` — реальная проверка: абсолютные пороги
+  `ANOMALY_CPU_THRESHOLD`/`ANOMALY_RAM_THRESHOLD` и z-score
+  (`ANOMALY_SIGMA`) по истории последних `ANOMALY_WINDOW` значений.
+
+Пустые `DB_URL` и `PAGERDUTY_URL` включают эмуляцию записи и инцидента без
+внешних сервисов. По умолчанию `docker compose` поднимает InfluxDB и
+использует `SERVICE_MODE=real`, `ANOMALY_MODE=threshold`; для экспериментов
+переключите режимы через `.env`.

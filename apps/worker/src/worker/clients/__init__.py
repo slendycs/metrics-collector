@@ -1,4 +1,4 @@
-from .alerts import AlertClient
-from .timeseries import TimeSeriesDbClient
+from worker.clients.alerts import AlertClient
+from worker.clients.timeseries import TimeSeriesDbClient
 
 __all__ = ["AlertClient", "TimeSeriesDbClient"]
