@@ -3,10 +3,9 @@ from typing import Optional
 
 from httpx import AsyncClient, HTTPError
 
-from models import Bid, BidDTO
+from models import Bid, WorkerBidDTO, WorkerStatus
 
 from dispatcher.config import logger
-from dispatcher.models import WorkerStatus
 
 
 class WorkerClient:
@@ -34,7 +33,7 @@ class WorkerClient:
         Returns:
             bool: True, если воркер ответил 202 Accepted; иначе False
         """
-        payload = BidDTO.model_validate(bid).model_dump(mode='json')
+        payload = WorkerBidDTO.model_validate(bid).model_dump(mode='json')
         url = self._url + self._PROCESS_ENDPOINT
 
         try:

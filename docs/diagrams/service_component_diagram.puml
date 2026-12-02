@@ -18,7 +18,7 @@ database "Redis + Lua\nput_bid / take_next / return_bid\nPub/Sub buffer_updated"
 component "Сервис управления воркерами (ДВ, Д2П1)\napps/dispatcher: WorkerManager" as DV
 interface "POST /register\nPOST /update-status" as IDisp
 
-package "Пул воркеров (П31, ПЗ1)" {
+package "Пул воркеров (ПЗ1)" {
   component "Воркер 1\nприоритет 1" as W1
   component "Воркер 2\nприоритет 2" as W2
   component "Воркер 3\nприоритет 3" as W3

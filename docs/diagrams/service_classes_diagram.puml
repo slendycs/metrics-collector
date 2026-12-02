@@ -72,6 +72,24 @@ package "Common (libs/models)" {
     +source_type: ServerTypes
     +slot: Optional<int>
   }
+  class WorkerBidDTO <<BaseModel>> {
+    +id: int
+    +to_obj(bid_id: Optional<int>): Bid
+  }
+  enum WorkerStatus { IDLE\nBUSY\nUNAVAILABLE }
+  class WorkerRegistration <<BaseModel>> {
+    +worker_id: int
+    +url: str
+    +priority: int
+  }
+  class WorkerStatusUpdate <<BaseModel>> {
+    +worker_id: int
+    +task_id: int
+    +status: WorkerStatus
+    +t_service: float
+  }
+  BidDTO <|-- WorkerBidDTO
+  WorkerStatusUpdate --> WorkerStatus
   ServerStats *-- Metrics
   ServerStats --> ServerTypes
   Bid *-- Metrics
@@ -230,24 +248,12 @@ package "WorkerDispatcher" {
     -_url: str
     +push(bid: Bid): bool
   }
-  enum WorkerStatus { IDLE\nBUSY\nUNAVAILABLE }
   class DispatcherStatsClient {
     -_stats_server_url: str
     -_TASK_STATUS_ENDPOINT: str
     -_REJECT_WEBHOOK_ENDPOINT: str
     +send_task_status(bid: Bid, status: str, worker_id: int, slot: Optional<int>, duration: float, at: datetime): None
     +send_reject(bid: Bid): None
-  }
-  class WorkerRegistration <<BaseModel>> {
-    +worker_id: int
-    +url: str
-    +priority: int
-  }
-  class WorkerStatusUpdate <<BaseModel>> {
-    +worker_id: int
-    +task_id: int
-    +status: WorkerStatus
-    +t_service: float
   }
   DispatcherSettings ..> WorkerManager
   DispatcherSettings ..> DispatcherStatsClient
@@ -269,25 +275,34 @@ package "WorkerService" {
     +mean_service_time: float
     +anomaly_prob: float
     +dispatcher_url: str
+    +worker_url: str
     +db_url: str
     +pagerduty_url: str
   }
   class WorkerApp <<FastAPI>> {
     +lifespan(app): None
-    +process(bid: BidDTO, worker: Worker): None
+    +process(bid: WorkerBidDTO, worker: Worker): None
+    +health(): int
   }
   class Worker {
     -_id: int
+    -_priority: int
     -_dispatcher_url: str
+    -_worker_url: str
     -_mean_service_time: float
     -_anomaly_prob: float
     -_busy: bool
+    -_task: Optional<Task>
     -_db: TimeSeriesDbClient
     -_alerts: AlertClient
-    +register(priority: int): None
+    +busy: bool
+    +register(): None
     +run(bid: Bid): None
+    +shutdown(): None
+    -_serve(bid: Bid): None
     -_emulate_service(): float
     -_is_anomaly(metrics: Metrics): bool
+    -_anomaly_metric(metrics: Metrics): str
     -_report_idle(task_id: int, t_service: float): None
   }
   class TimeSeriesDbClient { -_db_url: str\n+write(bid: Bid): None }
@@ -296,8 +311,11 @@ package "WorkerService" {
   WorkerApp ..> Worker : Depends(get_worker)
   Worker --> TimeSeriesDbClient : _db
   Worker --> AlertClient : _alerts
+  WorkerClient ..> WorkerBidDTO : push
   WorkerClient ..> WorkerApp : POST /process (202 / 409)
-  Worker ..> DispatcherApp : POST /register, /update-status
+  Worker ..> WorkerRegistration : POST /register
+  Worker ..> WorkerStatusUpdate : POST /update-status
+  Worker ..> DispatcherApp : /register, /update-status
 }
 
 package "StatisticsService" {

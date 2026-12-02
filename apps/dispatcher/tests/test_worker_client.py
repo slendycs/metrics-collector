@@ -6,7 +6,7 @@ import pytest
 
 from dispatcher.models import WorkerStatus
 from dispatcher.worker import WorkerClient
-from models import BidDTO
+from models import WorkerBidDTO
 
 
 def _mock_http_client(response):
@@ -63,8 +63,12 @@ class TestWorkerClient:
         with allure.step("Проверить URL и payload запроса"):
             client.post.assert_awaited_once_with(
                 "http://worker.test/process",
-                json=BidDTO.model_validate(bid).model_dump(mode="json"),
+                json=WorkerBidDTO.model_validate(bid).model_dump(mode="json"),
             )
+
+        with allure.step("Проверить наличие глобального id в payload"):
+            payload = client.post.call_args.kwargs["json"]
+            assert payload["id"] == 11
 
     @pytest.mark.unit
     @pytest.mark.asyncio

@@ -3,7 +3,7 @@ from typing import Optional
 
 from httpx import AsyncClient
 
-from models import Bid, BidDTO
+from models import Bid, WorkerBidDTO
 
 
 class DispatcherStatsClient:
@@ -40,7 +40,7 @@ class DispatcherStatsClient:
             HTTPError: При ошибках сети или не-2xx ответе статистики
         """
         payload = {
-            'bid': BidDTO.model_validate(bid).model_dump(mode='json'),
+            'bid': WorkerBidDTO.model_validate(bid).model_dump(mode='json'),
             'status': status,
             'worker_id': worker_id,
             'slot': slot,
@@ -60,7 +60,7 @@ class DispatcherStatsClient:
             HTTPError: При ошибках сети или не-2xx ответе статистики
         """
         payload = {
-            'bid': BidDTO.model_validate(bid).model_dump(mode='json'),
+            'bid': WorkerBidDTO.model_validate(bid).model_dump(mode='json'),
         }
         await self._post(self._REJECT_WEBHOOK_ENDPOINT, payload)
 

@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from dispatcher.stats import DispatcherStatsClient
-from models import BidDTO
+from models import WorkerBidDTO
 
 
 def _mock_http_client(response):
@@ -49,7 +49,7 @@ class TestDispatcherStatsClient:
             client.post.assert_awaited_once_with(
                 "http://stats.test/task-status",
                 json={
-                    "bid": BidDTO.model_validate(bid).model_dump(mode="json"),
+                    "bid": WorkerBidDTO.model_validate(bid).model_dump(mode="json"),
                     "status": "taken",
                     "worker_id": 2,
                     "slot": 3,
@@ -57,6 +57,10 @@ class TestDispatcherStatsClient:
                     "at": at.isoformat(),
                 },
             )
+
+        with allure.step("Проверить наличие глобального id в payload заявки"):
+            payload = client.post.call_args.kwargs["json"]
+            assert payload["bid"]["id"] == 5
 
         with allure.step("Проверить проверку кода ответа"):
             response.raise_for_status.assert_called_once_with()
@@ -101,8 +105,12 @@ class TestDispatcherStatsClient:
         with allure.step("Проверить URL и payload отказа"):
             client.post.assert_awaited_once_with(
                 "http://stats.test/webhooks/reject",
-                json={"bid": BidDTO.model_validate(bid).model_dump(mode="json")},
+                json={"bid": WorkerBidDTO.model_validate(bid).model_dump(mode="json")},
             )
+
+        with allure.step("Проверить наличие глобального id в payload отказа"):
+            payload = client.post.call_args.kwargs["json"]
+            assert payload["bid"]["id"] == 9
 
         with allure.step("Проверить проверку кода ответа"):
             response.raise_for_status.assert_called_once_with()
