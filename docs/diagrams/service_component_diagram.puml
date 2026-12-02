@@ -15,7 +15,7 @@ interface "POST /collect\nGET /health" as ICollect
 component "Буфер (Д1ОЗ3, Д1ОО5, Д2Б4)\nlibs/buffer: Buffer ← RedisBuffer" as BUF
 database "Redis + Lua\nput_bid / take_next / return_bid\nPub/Sub buffer_updated" as REDIS
 
-component "Сервис управления воркерами (ДВ, Д2П1)\nWorkerManager" as DV
+component "Сервис управления воркерами (ДВ, Д2П1)\napps/dispatcher: WorkerManager" as DV
 interface "POST /register\nPOST /update-status" as IDisp
 
 package "Пул воркеров (П31, ПЗ1)" {

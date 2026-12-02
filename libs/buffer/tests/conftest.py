@@ -5,6 +5,7 @@ from fixtures_buffer.buffer import (  # noqa: E402,F401
     bid_factory,
     fake_redis,
     metrics_factory,
+    pubsub_factory,
     real_buffer_factory,
     real_redis,
     real_redis_client_factory,

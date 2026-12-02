@@ -20,16 +20,41 @@
 ```bash
 .
 ├── apps
-│   ├── agent    # Микросервис агента
-│   └── intake   # Микросервис постановщика задач
-├── docs         # Документация по проекту
-│   └── diagrams # Схемы и графики
+│   ├── agent       # Микросервис агента (источник заявок)
+│   ├── dispatcher  # ДВ: выбор заявки из буфера и постановка на воркер
+│   └── intake      # ДП: приём метрик и постановка в буфер
+├── docs            # Документация по проекту
+│   └── diagrams    # PlantUML-схемы
 ├── libs
-│   ├── models   # Модели данных
-│   └── buffers  # Классы для работы с буффером
+│   ├── buffer      # Буфер: интерфейс, RedisBuffer, Lua-скрипты, фабрика
+│   └── models      # Модели данных и DTO
 │
+├── docker-compose.yml
 ├── pyproject.toml
 ├── pytest.ini
 ├── README.md
 └── uv.lock
 ```
+
+## Сервисы и эндпоинты
+
+| Сервис | Эндпоинты | Назначение |
+| --- | --- | --- |
+| `agent` | исходящий `POST /collect` | Собирает метрики и отправляет их с интервалом `uniform(min, max)` |
+| `intake` (ДП) | `POST /collect`, `GET /health` | Создаёт `Bid`, ставит в буфер (Д1ОЗ3/Д1ОО5), уведомляет статистику |
+| `dispatcher` (ДВ) | `POST /register`, `POST /update-status`, `GET /health` | Выбирает заявку из буфера (Д2Б4) и ставит на первый свободный воркер (Д2П1) |
+
+## Запуск
+
+```bash
+# все сервисы
+docker compose up --build
+
+# тесты
+uv sync --all-packages --all-extras
+uv run pytest
+```
+
+Переменные окружения — в `.env.example`. Для ДВ дополнительно задаются
+`WATCHDOG_INTERVAL` (период watchdog, сек) и `TASK_TIMEOUT` (предельное время
+обработки заявки, сек).

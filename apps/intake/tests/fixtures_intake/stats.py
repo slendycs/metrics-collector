@@ -74,6 +74,15 @@ class StubBuffer(Buffer):
             raise self.ping_error
         return None
 
+    async def pull(self):
+        return None
+
+    async def requeue(self, bid) -> bool:
+        return True
+
+    async def subscribe(self, callback) -> None:
+        return None
+
     async def aclose(self) -> None:
         return None
 

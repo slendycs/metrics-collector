@@ -114,12 +114,11 @@ package "Agent" {
 package "BufferLib (libs/buffer)" {
   abstract class Buffer {
     {abstract} +put(bid: Bid, seq: int): PutResult
-    {abstract} +ping(): None
-    {abstract} +aclose(): None
-    ..планируется для ДВ (ещё не реализовано в libs/buffer)..
     {abstract} +pull(): Optional<TakeResult>
     {abstract} +requeue(bid: Bid): bool
     {abstract} +subscribe(callback): None
+    {abstract} +ping(): None
+    {abstract} +aclose(): None
   }
   class RedisBuffer {
     -_redis: Redis
@@ -239,9 +238,22 @@ package "WorkerDispatcher" {
     +send_task_status(bid: Bid, status: str, worker_id: int, slot: Optional<int>, duration: float, at: datetime): None
     +send_reject(bid: Bid): None
   }
+  class WorkerRegistration <<BaseModel>> {
+    +worker_id: int
+    +url: str
+    +priority: int
+  }
+  class WorkerStatusUpdate <<BaseModel>> {
+    +worker_id: int
+    +task_id: int
+    +status: WorkerStatus
+    +t_service: float
+  }
   DispatcherSettings ..> WorkerManager
   DispatcherSettings ..> DispatcherStatsClient
   DispatcherApp ..> WorkerManager : Depends(get_manager)
+  DispatcherApp ..> WorkerRegistration : POST /register
+  DispatcherApp ..> WorkerStatusUpdate : POST /update-status
   WorkerManager --> Buffer : _buffer (DI)
   WorkerManager --> DispatcherStatsClient : _stats_client
   WorkerManager o-- "0..*" WorkerClient : _workers

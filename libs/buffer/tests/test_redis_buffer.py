@@ -1,4 +1,7 @@
+import asyncio
 import json
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock
 
 import allure
 import pytest
@@ -14,7 +17,7 @@ from buffer import (
     BufferTimeoutError,
     RedisBuffer,
 )
-from models import Bid, BidDTO, PutResult
+from models import Bid, BidDTO, PutResult, TakeResult
 from models.enums import ServerTypes
 
 
@@ -229,6 +232,411 @@ class TestRedisBuffer:
         with allure.step("Вызвать aclose и ожидать исходную ошибку Redis"):
             with pytest.raises(RedisError, match="close failed"):
                 await redis_buffer.aclose()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("pull вызывает Lua-скрипт take_next с ключом слотов [UNIT]")
+    async def test_pull_calls_take_next_script(self, redis_buffer, scripts, bid):
+        with allure.step("Подготовить payload заявки и пустой ответ скрипта"):
+            scripts["take_next"].return_value = None
+
+        with allure.step("Извлечь заявку из пустого буфера"):
+            result = await redis_buffer.pull()
+
+        with allure.step("Проверить, что результата нет"):
+            assert result is None
+
+        with allure.step("Проверить вызов Lua-скрипта"):
+            scripts["take_next"].assert_awaited_once_with(keys=["buffer:slots"])
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("pull собирает TakeResult из слота, id и payload [UNIT]")
+    async def test_pull_builds_take_result(self, redis_buffer, scripts, bid):
+        with allure.step("Подготовить ответ Lua-скрипта"):
+            payload = BidDTO.model_validate(bid).model_dump_json()
+            scripts["take_next"].return_value = ["2", "42", payload]
+
+        with allure.step("Извлечь заявку из буфера"):
+            result = await redis_buffer.pull()
+
+        with allure.step("Проверить слот и восстановленную заявку"):
+            assert result == TakeResult(bid=Bid(
+                source_name=bid.source_name,
+                source_type=bid.source_type,
+                time_in=bid.time_in,
+                stats=bid.stats,
+                id=42,
+            ), slot=2)
+            assert result.bid.id == 42
+            assert result.slot == 2
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("pull отклоняет повреждённый payload заявки [UNIT]")
+    async def test_pull_rejects_broken_payload(self, redis_buffer, scripts):
+        with allure.step("Подготовить повреждённый payload в ответе скрипта"):
+            scripts["take_next"].return_value = ["1", "5", "{not-json}"]
+
+        with allure.step("Попытаться извлечь заявку"):
+            with pytest.raises(ValidationError):
+                await redis_buffer.pull()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("redis_error", "expected"),
+        [
+            pytest.param(RedisTimeoutError("slow"), BufferTimeoutError, id="timeout"),
+            pytest.param(
+                RedisConnectionError("down"), BufferConnectionError, id="connection"
+            ),
+            pytest.param(ResponseError("lua error"), BufferResponseError, id="response"),
+            pytest.param(RedisError("other"), BufferException, id="generic"),
+        ],
+    )
+    @allure.title("pull переводит ошибку Redis в доменную {expected} [UNIT]")
+    async def test_pull_translates_redis_error(
+        self, redis_buffer, scripts, redis_error, expected
+    ):
+        with allure.step("Смоделировать ошибку Redis в Lua-скрипте"):
+            scripts["take_next"].side_effect = redis_error
+
+        with allure.step("Извлечь заявку и ожидать доменную ошибку"):
+            with pytest.raises(expected) as exc_info:
+                await redis_buffer.pull()
+
+        with allure.step("Проверить исходную причину ошибки"):
+            assert exc_info.value.__cause__ is redis_error
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("requeue отклоняет заявку без id без вызова Redis [UNIT]")
+    async def test_requeue_rejects_bid_without_id(
+        self, redis_buffer, scripts, bid_factory
+    ):
+        with allure.step("Подготовить заявку без id"):
+            bid = bid_factory(id=None)
+
+        with allure.step("Попытаться вернуть заявку в буфер"):
+            with pytest.raises(ValueError, match="without id"):
+                await redis_buffer.requeue(bid)
+
+        with allure.step("Проверить, что Lua-скрипт не вызывался"):
+            scripts["return_bid"].assert_not_awaited()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("requeue передаёт id, приоритет и payload и возвращает True [UNIT]")
+    async def test_requeue_stores_bid(self, redis_buffer, scripts, bid_factory):
+        with allure.step("Подготовить заявку с id и успешный ответ скрипта"):
+            bid = bid_factory(id=5)
+            scripts["return_bid"].return_value = 2
+
+        with allure.step("Вернуть заявку в буфер"):
+            stored = await redis_buffer.requeue(bid)
+
+        with allure.step("Проверить, что заявка размещена"):
+            assert stored is True
+
+        with allure.step("Проверить аргументы Lua-скрипта"):
+            scripts["return_bid"].assert_awaited_once_with(
+                keys=["buffer:slots"],
+                args=[3, 5, "test", BidDTO.model_validate(bid).model_dump_json()],
+            )
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("requeue возвращает False, когда буфер полон [UNIT]")
+    async def test_requeue_returns_false_when_full(
+        self, redis_buffer, scripts, bid_factory
+    ):
+        with allure.step("Подготовить успешную заявку и ответ об отказе"):
+            bid = bid_factory(id=5)
+            scripts["return_bid"].return_value = "0"
+
+        with allure.step("Попытаться вернуть заявку в полный буфер"):
+            stored = await redis_buffer.requeue(bid)
+
+        with allure.step("Проверить отказ"):
+            assert stored is False
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("redis_error", "expected"),
+        [
+            pytest.param(RedisTimeoutError("slow"), BufferTimeoutError, id="timeout"),
+            pytest.param(
+                RedisConnectionError("down"), BufferConnectionError, id="connection"
+            ),
+            pytest.param(ResponseError("lua error"), BufferResponseError, id="response"),
+            pytest.param(RedisError("other"), BufferException, id="generic"),
+        ],
+    )
+    @allure.title("requeue переводит ошибку Redis в доменную {expected} [UNIT]")
+    async def test_requeue_translates_redis_error(
+        self, redis_buffer, scripts, bid_factory, redis_error, expected
+    ):
+        with allure.step("Подготовить заявку и ошибку Lua-скрипта"):
+            bid = bid_factory(id=5)
+            scripts["return_bid"].side_effect = redis_error
+
+        with allure.step("Вернуть заявку и ожидать доменную ошибку"):
+            with pytest.raises(expected) as exc_info:
+                await redis_buffer.requeue(bid)
+
+        with allure.step("Проверить исходную причину ошибки"):
+            assert exc_info.value.__cause__ is redis_error
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("subscribe вызывает callback на каждое сообщение buffer_updated [UNIT]")
+    async def test_subscribe_calls_callback_on_messages(
+        self, redis_buffer, fake_redis, pubsub_factory
+    ):
+        with allure.step("Подготовить поток с подтверждением подписки и сообщениями"):
+            pubsub = pubsub_factory(
+                messages=[
+                    {"type": "subscribe", "channel": "buffer_updated", "data": 1},
+                    {"type": "message", "channel": "buffer_updated", "data": "{}"},
+                    {"type": "pong", "data": ""},
+                    {"type": "message", "channel": "buffer_updated", "data": "{}"},
+                ]
+            )
+            fake_redis.pubsub = MagicMock(return_value=pubsub)
+            callback = AsyncMock()
+
+        with allure.step("Запустить подписку до конца потока сообщений"):
+            await redis_buffer.subscribe(callback)
+
+        with allure.step("Проверить подписку на канал"):
+            pubsub.subscribe.assert_awaited_once_with("buffer_updated")
+
+        with allure.step("Проверить, что callback вызван только на сообщения"):
+            assert callback.await_count == 2
+
+        with allure.step("Проверить освобождение подписки"):
+            pubsub.unsubscribe.assert_awaited_once_with("buffer_updated")
+            pubsub.aclose.assert_awaited_once_with()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("subscribe освобождает подписку и пробрасывает отмену [UNIT]")
+    async def test_subscribe_releases_subscription_on_cancel(
+        self, redis_buffer, fake_redis, pubsub_factory
+    ):
+        with allure.step("Подготовить поток, прерываемый отменой"):
+            pubsub = pubsub_factory(listen_error=asyncio.CancelledError())
+            fake_redis.pubsub = MagicMock(return_value=pubsub)
+
+        with allure.step("Запустить подписку и ожидать отмену"):
+            with pytest.raises(asyncio.CancelledError):
+                await redis_buffer.subscribe(AsyncMock())
+
+        with allure.step("Проверить освобождение подписки при отмене"):
+            pubsub.unsubscribe.assert_awaited_once_with("buffer_updated")
+            pubsub.aclose.assert_awaited_once_with()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("redis_error", "expected"),
+        [
+            pytest.param(RedisTimeoutError("slow"), BufferTimeoutError, id="timeout"),
+            pytest.param(
+                RedisConnectionError("down"), BufferConnectionError, id="connection"
+            ),
+            pytest.param(ResponseError("pubsub error"), BufferResponseError, id="response"),
+            pytest.param(RedisError("other"), BufferException, id="generic"),
+        ],
+    )
+    @allure.title("subscribe переводит ошибку Redis в доменную {expected} [UNIT]")
+    async def test_subscribe_translates_redis_error(
+        self, redis_buffer, fake_redis, pubsub_factory, redis_error, expected
+    ):
+        with allure.step("Подготовить ошибку при подписке"):
+            pubsub = pubsub_factory(subscribe_error=redis_error)
+            fake_redis.pubsub = MagicMock(return_value=pubsub)
+
+        with allure.step("Запустить подписку и ожидать доменную ошибку"):
+            with pytest.raises(expected) as exc_info:
+                await redis_buffer.subscribe(AsyncMock())
+
+        with allure.step("Проверить исходную причину ошибки"):
+            assert exc_info.value.__cause__ is redis_error
+
+        with allure.step("Проверить освобождение подписки в finally"):
+            pubsub.aclose.assert_awaited_once_with()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("subscribe игнорирует ошибку Redis при отписке [UNIT]")
+    async def test_subscribe_ignores_unsubscribe_error(
+        self, redis_buffer, fake_redis, pubsub_factory
+    ):
+        with allure.step("Подготовить ошибку при unsubscribe"):
+            pubsub = pubsub_factory(unsubscribe_error=RedisError("unsubscribe failed"))
+            fake_redis.pubsub = MagicMock(return_value=pubsub)
+
+        with allure.step("Запустить подписку без сообщений"):
+            await redis_buffer.subscribe(AsyncMock())
+
+        with allure.step("Проверить, что отписка была выполнена"):
+            pubsub.unsubscribe.assert_awaited_once_with("buffer_updated")
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("subscribe игнорирует ошибку Redis при закрытии подписки [UNIT]")
+    async def test_subscribe_ignores_close_error(
+        self, redis_buffer, fake_redis, pubsub_factory
+    ):
+        with allure.step("Подготовить ошибку при aclose"):
+            pubsub = pubsub_factory(close_error=RedisError("close failed"))
+            fake_redis.pubsub = MagicMock(return_value=pubsub)
+
+        with allure.step("Запустить подписку без сообщений"):
+            await redis_buffer.subscribe(AsyncMock())
+
+        with allure.step("Проверить, что подписка закрыта"):
+            pubsub.unsubscribe.assert_awaited_once_with("buffer_updated")
+            pubsub.aclose.assert_awaited_once_with()
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("pull возвращает заявку с id и временем поступления из Redis [INTEGRATION]")
+    async def test_pull_returns_bid_from_real_redis(
+        self, real_buffer_factory, bid_factory
+    ):
+        with allure.step("Поставить заявку в буфер"):
+            buffer = real_buffer_factory(capacity=2)
+            bid = bid_factory(
+                source_name="agent-7",
+                source_type=ServerTypes.STAGING,
+                time_in=datetime(2026, 2, 3, 4, 5, 6),
+            )
+            await buffer.put(bid, 1)
+
+        with allure.step("Извлечь заявку из буфера"):
+            taken = await buffer.pull()
+
+        with allure.step("Проверить заявку, id и слот"):
+            assert taken is not None
+            assert taken.slot == 1
+            assert taken.bid.id == 1
+            assert taken.bid.source_name == "agent-7"
+            assert taken.bid.source_type is ServerTypes.STAGING
+            assert taken.bid.time_in == bid.time_in
+
+        with allure.step("Проверить, что повторный pull возвращает None"):
+            assert await buffer.pull() is None
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("pull выбирает production, затем staging, затем test и max id [INTEGRATION]")
+    async def test_pull_orders_by_priority_and_id(
+        self, real_buffer_factory, bid_factory
+    ):
+        with allure.step("Поставить заявки test, staging и две production"):
+            buffer = real_buffer_factory(capacity=4)
+            await buffer.put(bid_factory(source_type=ServerTypes.TEST), 1)
+            await buffer.put(bid_factory(source_type=ServerTypes.STAGING), 2)
+            await buffer.put(bid_factory(source_type=ServerTypes.PRODUCTION), 3)
+            await buffer.put(bid_factory(source_type=ServerTypes.PRODUCTION), 4)
+
+        with allure.step("Извлечь все заявки"):
+            taken = [await buffer.pull() for _ in range(4)]
+
+        with allure.step("Проверить порядок приоритета и id"):
+            assert [item.bid.id for item in taken] == [4, 3, 2, 1]
+            assert [item.bid.source_type for item in taken] == [
+                ServerTypes.PRODUCTION,
+                ServerTypes.PRODUCTION,
+                ServerTypes.STAGING,
+                ServerTypes.TEST,
+            ]
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("requeue сохраняет id и время поступления и занимает первый слот [INTEGRATION]")
+    async def test_requeue_keeps_bid_and_reuses_first_slot(
+        self, real_buffer_factory, bid_factory
+    ):
+        with allure.step("Поставить две заявки и забрать обе"):
+            buffer = real_buffer_factory(capacity=2)
+            await buffer.put(bid_factory(source_name="first"), 1)
+            await buffer.put(bid_factory(source_name="second"), 2)
+            pulled_high = await buffer.pull()
+            await buffer.pull()
+
+        with allure.step("Вернуть извлечённую заявку в буфер"):
+            stored = await buffer.requeue(pulled_high.bid)
+
+        with allure.step("Проверить, что заявка размещена"):
+            assert stored is True
+
+        with allure.step("Извлечь заявку снова и проверить id, время и слот"):
+            taken = await buffer.pull()
+            assert taken is not None
+            assert taken.slot == 1
+            assert taken.bid.id == pulled_high.bid.id
+            assert taken.bid.time_in == pulled_high.bid.time_in
+            assert taken.bid.source_name == "second"
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("requeue возвращает False для полного буфера [INTEGRATION]")
+    async def test_requeue_returns_false_for_full_buffer(
+        self, real_buffer_factory, bid_factory
+    ):
+        with allure.step("Заполнить буфер двумя заявками"):
+            buffer = real_buffer_factory(capacity=2)
+            await buffer.put(bid_factory(), 1)
+            await buffer.put(bid_factory(), 2)
+
+        with allure.step("Вернуть третью заявку с id в полный буфер"):
+            stored = await buffer.requeue(bid_factory(id=99))
+
+        with allure.step("Проверить отказ"):
+            assert stored is False
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("subscribe получает buffer_updated после put [INTEGRATION]")
+    async def test_subscribe_receives_update_after_put(
+        self, real_buffer_factory, real_redis, real_redis_client_factory, bid_factory
+    ):
+        with allure.step("Создать подписчика с отдельным Redis-клиентом"):
+            subscriber_client = real_redis_client_factory()
+            subscriber = RedisBuffer(subscriber_client, capacity=1)
+            received = asyncio.Event()
+
+            async def on_update() -> None:
+                received.set()
+
+        with allure.step("Запустить подписку и дождаться регистрации канала"):
+            task = asyncio.create_task(subscriber.subscribe(on_update))
+            for _ in range(100):
+                subscriptions = await real_redis.pubsub_numsub("buffer_updated")
+                if subscriptions and subscriptions[0][1] >= 1:
+                    break
+                await asyncio.sleep(0.01)
+            else:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                pytest.fail("подписка на buffer_updated не зарегистрирована")
+
+        try:
+            with allure.step("Поставить заявку в буфер"):
+                buffer = real_buffer_factory(capacity=1)
+                await buffer.put(bid_factory(), 1)
+
+            with allure.step("Дождаться события buffer_updated"):
+                await asyncio.wait_for(received.wait(), timeout=2)
+        finally:
+            with allure.step("Остановить подписку"):
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
     @pytest.mark.integration
     @pytest.mark.asyncio

@@ -92,6 +92,33 @@ def redis_buffer(fake_redis):
     return RedisBuffer(fake_redis, capacity=3)
 
 
+@pytest.fixture
+def pubsub_factory():
+    """Builds a fake Redis Pub/Sub object with a configurable message stream."""
+
+    def factory(
+        messages: list[dict[str, Any]] | None = None,
+        listen_error: BaseException | None = None,
+        subscribe_error: BaseException | None = None,
+        unsubscribe_error: BaseException | None = None,
+        close_error: BaseException | None = None,
+    ) -> MagicMock:
+        async def listen():
+            for message in messages or []:
+                yield message
+            if listen_error is not None:
+                raise listen_error
+
+        pubsub = MagicMock()
+        pubsub.subscribe = AsyncMock(side_effect=subscribe_error)
+        pubsub.unsubscribe = AsyncMock(side_effect=unsubscribe_error)
+        pubsub.aclose = AsyncMock(side_effect=close_error)
+        pubsub.listen = MagicMock(return_value=listen())
+        return pubsub
+
+    return factory
+
+
 @pytest_asyncio.fixture
 async def real_redis(redis_url):
     """Connection to a real Redis test database, skipped when Redis is down."""

@@ -1,12 +1,14 @@
+import asyncio
 import redis.asyncio as aioredis
 from redis.exceptions import TimeoutError, ConnectionError, ResponseError, RedisError
+from collections.abc import Awaitable, Callable
 from functools import cache
 from importlib.resources import files
 
 from ..buffer_client import Buffer
 from ..buffer_errors import BufferException, BufferTimeoutError, \
                              BufferConnectionError, BufferResponseError
-from models import Bid, BidDTO, PutResult
+from models import Bid, BidDTO, PutResult, TakeResult
 
 
 class RedisBuffer(Buffer):
@@ -72,6 +74,120 @@ class RedisBuffer(Buffer):
     async def aclose(self) -> None:
         """Закрывает пул соединений Redis"""
         await self._redis.aclose()
+
+
+    async def pull(self) -> TakeResult | None:
+        """
+        Извлекает следующую заявку из буфера по правилу Д2Б4
+
+        Returns:
+            TakeResult | None: заявка, её id и слот или None, если буфер пуст
+
+        Raises:
+            BufferTimeoutError: Ответ не получен за время, заданное `socket_timeout`
+            BufferConnectionError: Соединение не установлено или потеряно
+            BufferResponseError: Lua-скрипт вернул ошибку или упал при выполнении
+            BufferException: Любая другая ошибка Redis, не попавшая в подклассы выше
+            pydantic.ValidationError: Сохранённую заявку не удалось разобрать
+        """
+        try:
+            result = await self._take_next_script(keys=[self._SLOTS_KEY])
+        except TimeoutError as err:
+            raise BufferTimeoutError(str(err)) from err
+        except ConnectionError as err:
+            raise BufferConnectionError(str(err)) from err
+        except ResponseError as err:
+            raise BufferResponseError(str(err)) from err
+        except RedisError as err:
+            raise BufferException(str(err)) from err
+
+        if result is None:
+            return None
+
+        slot, bid_id, payload = result
+        bid = BidDTO.model_validate_json(payload).to_obj(bid_id=int(bid_id))
+        return TakeResult(bid=bid, slot=int(slot))
+
+
+    async def requeue(self, bid: Bid) -> bool:
+        """
+        Возвращает заявку в буфер на первое свободное место
+
+        Args:
+            bid (Bid): Заявка с заполненным id
+
+        Returns:
+            bool: True, если заявка снова размещена; False, если буфер полон
+
+        Raises:
+            ValueError: У заявки нет id
+            BufferTimeoutError: Ответ не получен за время, заданное `socket_timeout`
+            BufferConnectionError: Соединение не установлено или потеряно
+            BufferResponseError: Lua-скрипт вернул ошибку или упал при выполнении
+            BufferException: Любая другая ошибка Redis, не попавшая в подклассы выше
+            pydantic.ValidationError: Заявку не удалось привести к BidDTO
+        """
+        if bid.id is None:
+            raise ValueError('Cannot requeue a bid without id')
+
+        payload = BidDTO.model_validate(bid).model_dump_json()
+        try:
+            slot = await self._return_script(
+                keys=[self._SLOTS_KEY],
+                args=[self._capacity, bid.id, bid.source_type.value, payload]
+            )
+        except TimeoutError as err:
+            raise BufferTimeoutError(str(err)) from err
+        except ConnectionError as err:
+            raise BufferConnectionError(str(err)) from err
+        except ResponseError as err:
+            raise BufferResponseError(str(err)) from err
+        except RedisError as err:
+            raise BufferException(str(err)) from err
+
+        return int(slot) > 0
+
+
+    async def subscribe(self, callback: Callable[[], Awaitable[None]]) -> None:
+        """
+        Подписывается на Pub/Sub `buffer_updated` и вызывает callback
+
+        Метод работает до отмены задачи и освобождает подписку при выходе.
+
+        Args:
+            callback: Асинхронная функция без аргументов
+
+        Raises:
+            BufferTimeoutError: Ответ не получен за время, заданное `socket_timeout`
+            BufferConnectionError: Соединение не установлено или потеряно
+            BufferResponseError: Redis вернул ошибку при подписке или чтении
+            BufferException: Любая другая ошибка Redis, не попавшая в подклассы выше
+        """
+        pubsub = self._redis.pubsub()
+        try:
+            await pubsub.subscribe(self._CHANNEL)
+            async for message in pubsub.listen():
+                if message.get('type') == 'message':
+                    await callback()
+        except asyncio.CancelledError:
+            raise
+        except TimeoutError as err:
+            raise BufferTimeoutError(str(err)) from err
+        except ConnectionError as err:
+            raise BufferConnectionError(str(err)) from err
+        except ResponseError as err:
+            raise BufferResponseError(str(err)) from err
+        except RedisError as err:
+            raise BufferException(str(err)) from err
+        finally:
+            try:
+                await pubsub.unsubscribe(self._CHANNEL)
+            except RedisError:
+                pass
+            try:
+                await pubsub.aclose()
+            except RedisError:
+                pass
     
 
     async def put(self, bid:Bid, seq:int) -> PutResult:

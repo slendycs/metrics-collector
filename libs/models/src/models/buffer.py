@@ -47,6 +47,12 @@ class PutResult:
     slot:Optional[int] = None # Номер места в буфере
 
 
+@dataclass
+class TakeResult:
+    bid:Bid # Извлечённая заявка вместе с id из Redis
+    slot:int # Слот, который занимала заявка
+
+
 class PutResultDTO(BaseModel):
     model_config = ConfigDict(
         from_attributes=True,

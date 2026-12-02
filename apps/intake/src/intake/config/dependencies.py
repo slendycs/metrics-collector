@@ -1,8 +1,6 @@
-import redis.asyncio as aioredis
 from fastapi import Request
 
-from buffer import Buffer, RedisBuffer
-from models import BufferTypes
+from buffer import Buffer, create_buffer as build_buffer
 
 from .config import settings
 
@@ -16,20 +14,11 @@ def create_buffer() -> Buffer:
     Raises:
         ValueError: Если тип буфера не поддерживается или не задан redis_url
     """
-    if settings.buffer_type == BufferTypes.REDIS:
-        if settings.redis_url is None:
-            raise ValueError('redis_url is required for the Redis buffer')
-
-        redis_client = aioredis.from_url(
-            settings.redis_url,
-            decode_responses=True,
-            socket_timeout=5,
-            socket_connect_timeout=5,
-            health_check_interval=30,
-        )
-        return RedisBuffer(redis_client, settings.buffer_capacity)
-
-    raise ValueError(f'Unsupported buffer type: {settings.buffer_type}')
+    return build_buffer(
+        settings.buffer_type,
+        settings.buffer_capacity,
+        settings.redis_url,
+    )
 
 
 def get_buffer(request: Request) -> Buffer:

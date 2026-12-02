@@ -25,7 +25,7 @@ class TestIntakeDependencies:
             with (
                 patch("intake.config.dependencies.settings", settings),
                 patch(
-                    "intake.config.dependencies.aioredis.from_url",
+                    "buffer.factory.aioredis.from_url",
                     return_value=redis_client,
                 ) as from_url,
             ):
