@@ -7,8 +7,7 @@
 <style>
   :root {
     --bg: #0b1020;
-    --bg2: #111831;
-    --panel: rgba(23, 32, 58, 0.85);
+    --panel: rgba(23, 32, 58, 0.9);
     --panel2: #1a2440;
     --line: #2c3a63;
     --text: #e8edff;
@@ -23,71 +22,59 @@
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    color: var(--text);
+    margin: 0; color: var(--text); min-height: 100vh;
     background:
       radial-gradient(1200px 600px at 15% -10%, #1a2b5c 0%, transparent 55%),
       radial-gradient(900px 500px at 100% 0%, #14364a 0%, transparent 50%),
       var(--bg);
-    min-height: 100vh;
   }
-  header {
-    padding: 22px 28px 10px;
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    flex-wrap: wrap;
-  }
+  header { padding: 22px 28px 10px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .logo {
     width: 46px; height: 46px; border-radius: 14px;
     background: linear-gradient(135deg, var(--accent), var(--accent2));
-    display: grid; place-items: center;
-    font-weight: 800; font-size: 20px; color: #06101f;
+    display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #06101f;
     box-shadow: 0 8px 24px rgba(91, 140, 255, .4);
   }
-  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  h1 { font-size: 19px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .tabs { margin-left: auto; display: flex; gap: 8px; }
+  .tabs { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
   .tab {
     border: 1px solid var(--line); background: rgba(255,255,255,.03);
-    color: var(--muted); padding: 9px 16px; border-radius: 10px;
+    color: var(--muted); padding: 10px 16px; border-radius: 11px;
     cursor: pointer; font-size: 14px; transition: .2s;
   }
   .tab:hover { color: var(--text); border-color: var(--accent); }
-  .tab.active { background: linear-gradient(135deg, rgba(91,140,255,.25), rgba(56,225,176,.18)); color: var(--text); border-color: var(--accent); }
-  main { padding: 12px 28px 40px; }
-  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
-  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
-  .panel {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 18px; padding: 18px; box-shadow: var(--shadow);
-    backdrop-filter: blur(8px);
+  .tab.active {
+    background: linear-gradient(135deg, rgba(91,140,255,.25), rgba(56,225,176,.18));
+    color: var(--text); border-color: var(--accent);
   }
-  .panel h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
+  main { padding: 12px 28px 40px; }
+  .hidden { display: none !important; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px; box-shadow: var(--shadow); backdrop-filter: blur(8px);
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
+  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
   label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
-  input, select {
-    width: 100%; padding: 8px 10px; border-radius: 9px;
-    border: 1px solid var(--line); background: #0d1428; color: var(--text);
-    font-size: 13px; outline: none; transition: .15s;
+  input[type="number"], input[type="text"], select {
+    width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: #0d1428; color: var(--text); font-size: 13px; outline: none;
   }
   input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.15); }
+  input[type="checkbox"] { width: auto; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .row-item {
-    border: 1px dashed var(--line); border-radius: 12px;
-    padding: 10px; margin-top: 10px; position: relative;
-    background: rgba(255,255,255,.02);
-  }
+  .row-item { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; position: relative; background: rgba(255,255,255,.02); }
   .row-item .del {
-    position: absolute; right: 8px; top: 8px; width: 24px; height: 24px;
-    border-radius: 7px; border: 1px solid var(--line); background: transparent;
-    color: var(--muted); cursor: pointer; line-height: 1;
+    position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 7px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; line-height: 1;
   }
   .row-item .del:hover { color: var(--danger); border-color: var(--danger); }
   .btn {
-    border: none; border-radius: 10px; padding: 10px 14px; cursor: pointer;
-    font-size: 13px; font-weight: 600; color: #07101f;
-    background: linear-gradient(135deg, var(--accent), #7aa2ff);
+    border: none; border-radius: 10px; padding: 10px 14px; cursor: pointer; font-size: 13px;
+    font-weight: 600; color: #07101f; background: linear-gradient(135deg, var(--accent), #7aa2ff);
     transition: transform .1s, filter .2s;
   }
   .btn:hover { filter: brightness(1.1); }
@@ -100,73 +87,18 @@
   .btn.small { padding: 7px 10px; font-size: 12px; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-
   .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
   @media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
-  .metric {
-    background: var(--panel2); border: 1px solid var(--line); border-radius: 14px;
-    padding: 12px 14px;
-  }
+  .metric { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
   .metric .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
   .metric .v { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .metric .v.warn { color: var(--warn); }
   .metric .v.danger { color: var(--danger); }
   .metric .v.ok { color: var(--ok); }
-
-  .pipeline {
-    display: grid; grid-template-columns: 1.1fr 1.4fr 1.1fr .5fr; gap: 10px;
-    align-items: stretch; margin-bottom: 14px;
-  }
-  @media (max-width: 1200px) { .pipeline { grid-template-columns: 1fr 1fr; } }
-  .lane {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-    padding: 12px; min-height: 180px; box-shadow: var(--shadow);
-    transition: border-color .2s, box-shadow .2s;
-  }
-  .lane.flow { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.18), var(--shadow); }
-  .lane-title { font-size: 11px; letter-spacing: .8px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; display: flex; justify-content: space-between; }
-  .source-card, .worker-card {
-    border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px;
-    background: rgba(255,255,255,.025); margin-bottom: 7px; font-size: 12.5px;
-    transition: .2s; position: relative; overflow: hidden;
-  }
-  .source-card.active, .worker-card.active { border-color: var(--accent); background: rgba(91,140,255,.14); }
-  .source-card.reject { border-color: var(--danger); background: rgba(255,93,122,.12); }
-  .worker-card.busy { border-color: var(--warn); }
-  .worker-card.done { border-color: var(--ok); background: rgba(56,225,176,.12); }
-  .card-top { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-  .badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; background: rgba(255,255,255,.08); color: var(--muted); font-weight: 600; }
-  .badge.production { background: rgba(255,93,122,.18); color: #ff9aad; }
-  .badge.staging { background: rgba(255,179,71,.18); color: #ffc97d; }
-  .badge.test { background: rgba(91,140,255,.2); color: #9db8ff; }
-  .card-sub { color: var(--muted); font-size: 11px; margin-top: 3px; }
-  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  @media (max-width: 600px) { .slots { grid-template-columns: repeat(3, 1fr); } }
-  .slot {
-    border: 1px solid var(--line); border-radius: 10px; min-height: 56px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(13,20,40,.65); font-size: 11px; color: var(--muted);
-    transition: .2s; position: relative;
-  }
-  .slot .idx { position: absolute; top: 3px; left: 6px; font-size: 9px; opacity: .5; }
-  .slot .bid { font-weight: 700; font-size: 14px; color: var(--text); }
-  .slot .src { font-size: 9.5px; color: var(--muted); }
-  .slot.occupied { border-color: var(--accent); background: rgba(91,140,255,.13); }
-  .slot.active { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(56,225,176,.18); animation: pop .5s ease; }
-  .slot.rejected { border-color: var(--danger); animation: shake .45s ease; }
-  .done-card { display: grid; place-items: center; height: 100%; }
-  .done-card .big { font-size: 34px; font-weight: 800; color: var(--ok); }
-  .done-card .small { color: var(--muted); font-size: 11px; }
-
-  @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
-  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-  @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
-  .flash { animation: slideIn .35s ease; }
-
   .banner {
-    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-    border-radius: 14px; border: 1px solid var(--line); background: var(--panel2);
-    margin-bottom: 14px; font-size: 13.5px; min-height: 48px;
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--panel2); margin-bottom: 14px;
+    font-size: 13.5px; min-height: 48px;
   }
   .banner .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
   .banner.stored .dot { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
@@ -174,14 +106,13 @@
   .banner.done .dot { background: var(--ok); box-shadow: 0 0 12px var(--ok); }
   .banner.buffer_reject .dot, .banner.tech_reject .dot { background: var(--danger); box-shadow: 0 0 12px var(--danger); }
   .banner .time { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-
   .bottom { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
   @media (max-width: 1100px) { .bottom { grid-template-columns: 1fr; } }
   .table-wrap { max-height: 380px; overflow: auto; border-radius: 12px; border: 1px solid var(--line); }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid rgba(44,58,99,.6); white-space: nowrap; }
   th { position: sticky; top: 0; background: #141d36; color: var(--muted); font-weight: 600; z-index: 1; }
-  tbody tr { cursor: pointer; transition: background .12s; }
+  tbody tr { cursor: pointer; }
   tbody tr:hover { background: rgba(91,140,255,.08); }
   tbody tr.selected { background: rgba(56,225,176,.12); }
   .kind { display: inline-flex; align-items: center; gap: 6px; }
@@ -189,40 +120,80 @@
   .k-stored { background: var(--accent); } .k-buffer_reject, .k-tech_reject { background: var(--danger); }
   .k-taken { background: var(--accent2); } .k-done { background: var(--ok); }
   .path { display: flex; flex-direction: column; gap: 8px; }
-  .path-step {
-    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px;
-    border-radius: 11px; background: rgba(255,255,255,.025);
-    border: 1px solid var(--line); font-size: 12.5px;
-  }
-  .path-step .num {
-    width: 22px; height: 22px; border-radius: 50%; flex: none;
-    display: grid; place-items: center; font-size: 11px; font-weight: 700;
-    background: rgba(91,140,255,.2); color: #a9c0ff;
-  }
+  .path-step { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 11px; background: rgba(255,255,255,.025); border: 1px solid var(--line); font-size: 12.5px; }
+  .path-step .num { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: rgba(91,140,255,.2); color: #a9c0ff; }
   .path-step.reject .num { background: rgba(255,93,122,.2); color: #ff9aad; }
   .path-step.done .num { background: rgba(56,225,176,.2); color: #7df0c9; }
   .path-step .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
   .empty { color: var(--muted); font-size: 12.5px; padding: 10px 4px; }
-
   .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   @media (max-width: 1100px) { .summary-grid { grid-template-columns: 1fr; } }
   .summary-table { font-size: 11.5px; }
   .summary-table th, .summary-table td { padding: 6px 8px; }
   .hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
-  .iterations { margin-top: 10px; }
-  .toast {
-    position: fixed; right: 22px; bottom: 22px; padding: 12px 16px;
-    border-radius: 12px; background: #1b2748; border: 1px solid var(--line);
-    color: var(--text); font-size: 13px; box-shadow: var(--shadow);
-    opacity: 0; transform: translateY(10px); transition: .25s; pointer-events: none;
-    max-width: 380px; z-index: 50;
-  }
+  .toast { position: fixed; right: 22px; bottom: 22px; padding: 12px 16px; border-radius: 12px; background: #1b2748; border: 1px solid var(--line); color: var(--text); font-size: 13px; box-shadow: var(--shadow); opacity: 0; transform: translateY(10px); transition: .25s; pointer-events: none; max-width: 380px; z-index: 50; }
   .toast.show { opacity: 1; transform: translateY(0); }
   .toast.error { border-color: var(--danger); }
-  .hidden { display: none !important; }
   .status-pill { font-size: 11px; padding: 3px 9px; border-radius: 20px; background: rgba(255,255,255,.07); }
   .status-pill.on { background: rgba(56,225,176,.16); color: var(--ok); }
   .status-pill.off { background: rgba(255,93,122,.16); color: var(--danger); }
+
+  /* ---------- Диаграмма СМО ---------- */
+  .viz-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
+  .seg-btn { border: none; background: transparent; color: var(--muted); padding: 9px 16px; cursor: pointer; font-size: 13px; }
+  .seg-btn.active { background: linear-gradient(135deg, rgba(91,140,255,.3), rgba(56,225,176,.2)); color: var(--text); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; margin-left: auto; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; background: var(--accent); }
+  .legend i.reject { background: var(--danger); }
+  .legend i.event { background: var(--accent2); }
+  .legend i.done { background: var(--ok); }
+  .diagram { overflow-x: auto; padding-bottom: 6px; }
+  .d-pipeline { display: flex; align-items: stretch; gap: 0; min-width: 1080px; }
+  .d-node {
+    background: linear-gradient(180deg, rgba(26,36,64,.95), rgba(18,25,45,.95));
+    border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 150px;
+    transition: border-color .2s, box-shadow .2s, transform .2s; position: relative;
+  }
+  .d-node.sources { flex: 1.3; } .d-node.buffer { flex: 1.4; } .d-node.workers { flex: 1.5; }
+  .d-node .d-title { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 6px; }
+  .d-node .d-badge { font-size: 10px; padding: 1px 7px; border-radius: 20px; background: rgba(255,255,255,.08); color: var(--muted); }
+  .d-node.active { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(56,225,176,.16); }
+  .d-node.reject { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(255,93,122,.16); }
+  .d-node.hot { border-color: var(--warn); }
+  .d-list { display: flex; flex-direction: column; gap: 6px; }
+  .d-item { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 11.5px; background: rgba(255,255,255,.02); }
+  .d-item.active { border-color: var(--accent2); background: rgba(56,225,176,.1); }
+  .d-item.reject { border-color: var(--danger); background: rgba(255,93,122,.1); }
+  .d-item .t { display: flex; justify-content: space-between; gap: 6px; font-weight: 600; }
+  .d-item .s { color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+  .d-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 5px; }
+  .d-slot { height: 34px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; font-size: 10px; color: var(--muted); background: rgba(13,20,40,.6); position: relative; transition: .2s; }
+  .d-slot.occ { border-color: var(--accent); background: rgba(91,140,255,.16); color: var(--text); font-weight: 700; }
+  .d-slot.active { border-color: var(--accent2); animation: pop .5s ease; }
+  .d-slot.rejected { border-color: var(--danger); animation: shake .45s ease; }
+  .d-arrow { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 92px; padding: 0 6px; color: var(--muted); font-size: 10px; text-align: center; gap: 4px; }
+  .d-arrow .line { position: relative; width: 100%; height: 2px; background: linear-gradient(90deg, rgba(91,140,255,.35), rgba(91,140,255,.8)); border-radius: 2px; }
+  .d-arrow .line::after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 8px solid rgba(91,140,255,.9); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .d-arrow.active .line { background: linear-gradient(90deg, rgba(56,225,176,.3), var(--accent2)); box-shadow: 0 0 12px rgba(56,225,176,.5); }
+  .d-arrow.active .line::after { border-left-color: var(--accent2); }
+  .d-arrow.reject .line { background: linear-gradient(90deg, rgba(255,93,122,.3), var(--danger)); }
+  .d-arrow.reject .line::after { border-left-color: var(--danger); }
+  .d-arrow .code { color: var(--muted); }
+  .d-arrow.active .code { color: var(--accent2); }
+  .d-links { display: flex; min-width: 1080px; gap: 12px; margin-top: 10px; }
+  .d-link { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+  .d-link .drop { width: 2px; height: 22px; background: repeating-linear-gradient(180deg, var(--line) 0 4px, transparent 4px 8px); }
+  .d-link.active .drop { background: repeating-linear-gradient(180deg, var(--accent2) 0 4px, transparent 4px 8px); }
+  .d-link.reject .drop { background: repeating-linear-gradient(180deg, var(--danger) 0 4px, transparent 4px 8px); }
+  .d-external { display: flex; min-width: 1080px; gap: 12px; margin-top: 6px; }
+  .d-external .d-node { flex: 1; min-width: 0; text-align: center; }
+  .d-external .big { font-size: 20px; font-weight: 800; }
+  .d-external .small { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes flow { 0% { background-position: 0 0; } 100% { background-position: 40px 0; } }
 </style>
 </head>
 <body>
@@ -233,156 +204,184 @@
     <div class="sub">ИБ · ИЗ2 · ПЗ1 · Д1ОЗ3 · Д1ОО5 · Д2П1 · Д2Б4 · ОР1 · ОД3</div>
   </div>
   <nav class="tabs">
-    <button class="tab active" data-view="model">Модель</button>
-    <button class="tab" data-view="live">Живой прогон</button>
+    <button class="tab active" data-view="viz">Визуализация</button>
+    <button class="tab" data-view="modes">Пошаговый + автоматический</button>
+    <button class="tab" data-view="live">Реальная работа</button>
   </nav>
 </header>
 
 <main>
-  <!-- ==================== МОДЕЛЬ ==================== -->
-  <section id="view-model">
+  <!-- ==================== ВИЗУАЛИЗАЦИЯ ==================== -->
+  <section id="view-viz">
+    <div class="viz-toolbar">
+      <div class="seg">
+        <button class="seg-btn active" data-viz="model">Модель</button>
+        <button class="seg-btn" data-viz="real">Реальная работа</button>
+      </div>
+      <div class="legend">
+        <span><i></i> постановка/выборка</span>
+        <span><i class="event"></i> активное событие</span>
+        <span><i class="reject"></i> отказ</span>
+        <span><i class="done"></i> обслуживание</span>
+      </div>
+      <button class="btn ghost small" id="viz-refresh">Обновить</button>
+    </div>
+
+    <div class="metrics" id="viz-metrics"></div>
+    <div class="banner" id="viz-banner"><span class="dot"></span><span id="viz-event-text">Настройте модель на вкладке «Пошаговый + автоматический».</span><span class="time" id="viz-event-time"></span></div>
+
+    <div class="panel">
+      <div class="diagram">
+        <div class="d-pipeline">
+          <div class="d-node sources" id="n-sources">
+            <div class="d-title"><span>Источники · ИБ/ИЗ2</span><span class="d-badge" id="n-sources-count">0</span></div>
+            <div class="d-list" id="d-sources"></div>
+          </div>
+          <div class="d-arrow" data-flow="collect"><span class="line"></span><span class="code">POST /collect</span></div>
+          <div class="d-node" id="n-intake">
+            <div class="d-title"><span>ДП · приём</span><span class="d-badge">Д1ОЗ3</span></div>
+            <div class="d-list" id="d-intake"></div>
+          </div>
+          <div class="d-arrow" data-flow="put"><span class="line"></span><span class="code">put · Д1ОО5</span></div>
+          <div class="d-node buffer" id="n-buffer">
+            <div class="d-title"><span>Буфер · Redis</span><span class="d-badge" id="n-buffer-count">0/0</span></div>
+            <div class="d-slots" id="d-slots"></div>
+          </div>
+          <div class="d-arrow" data-flow="pull"><span class="line"></span><span class="code">pull · Д2Б4</span></div>
+          <div class="d-node" id="n-dispatcher">
+            <div class="d-title"><span>ДВ · диспетчер</span><span class="d-badge">Д2П1</span></div>
+            <div class="d-list" id="d-dispatcher"></div>
+          </div>
+          <div class="d-arrow" data-flow="push"><span class="line"></span><span class="code">/process · ПЗ1</span></div>
+          <div class="d-node workers" id="n-workers">
+            <div class="d-title"><span>Приборы</span><span class="d-badge" id="n-workers-count">0</span></div>
+            <div class="d-list" id="d-workers"></div>
+          </div>
+        </div>
+
+        <div class="d-links">
+          <div class="d-link" data-flow="db"><span class="drop"></span><span>Приборы → InfluxDB · write</span></div>
+          <div class="d-link" data-flow="pd"><span class="drop"></span><span>Приборы → PagerDuty · incident</span></div>
+          <div class="d-link" data-flow="stats"><span class="drop"></span><span>ДП/ДВ → Статистика · события</span></div>
+        </div>
+        <div class="d-external">
+          <div class="d-node ext" id="n-influx"><div class="big" id="d-influx">—</div><div class="small">InfluxDB</div></div>
+          <div class="d-node ext" id="n-pagerduty"><div class="big" id="d-pagerduty">—</div><div class="small">PagerDuty</div></div>
+          <div class="d-node ext" id="n-stats"><div class="big" id="d-stats">—</div><div class="small">Статистика (ОР1/ОД3)</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ПОШАГОВЫЙ + АВТОМАТИЧЕСКИЙ ==================== -->
+  <section id="view-modes" class="hidden">
     <div class="layout">
       <aside class="panel">
         <h2>Параметры модели</h2>
         <label>Размер буфера, заявок</label>
         <input id="cfg-capacity" type="number" min="1" value="10">
-
-        <h2 style="margin-top:18px">Источники (ИБ, ИЗ2)</h2>
+        <h2 style="margin-top:18px">Источники</h2>
         <div id="sources-form"></div>
         <button class="btn ghost small" id="add-source" style="margin-top:8px">+ источник</button>
-
-        <h2 style="margin-top:18px">Приборы (ПЗ1, Д2П1)</h2>
+        <h2 style="margin-top:18px">Приборы</h2>
         <div id="workers-form"></div>
         <button class="btn ghost small" id="add-worker" style="margin-top:8px">+ прибор</button>
-
         <div class="btn-row">
           <button class="btn ok" id="apply-config" style="flex:1">Применить</button>
           <button class="btn ghost" id="reset-sim">Сброс</button>
         </div>
-        <p class="hint" style="margin-top:12px">
-          Интервалы источника — равномерный закон <b>U(min, max)</b>.
-          Время обслуживания — <b>Exp(1/mean)</b>. Приоритет прибора используется
-          в Д2П1, приоритет источника — в Д2Б4.
-        </p>
+        <p class="hint" style="margin-top:12px">Интервал источника — <b>U(min,max)</b> (ИЗ2), время обслуживания — <b>Exp(1/mean)</b> (ПЗ1), приоритет источника — Д2Б4, прибора — Д2П1.</p>
       </aside>
 
       <div>
         <div class="metrics" id="metrics"></div>
-
-        <div class="pipeline">
-          <div class="lane" id="lane-sources">
-            <div class="lane-title"><span>Источники</span><span id="src-count">0</span></div>
-            <div id="sources-view"></div>
-          </div>
-          <div class="lane" id="lane-buffer">
-            <div class="lane-title"><span>Буфер · Д1ОЗ3 / Д1ОО5</span><span id="buf-count">0</span></div>
-            <div class="slots" id="buffer-view"></div>
-          </div>
-          <div class="lane" id="lane-workers">
-            <div class="lane-title"><span>Приборы · Д2П1</span><span id="wrk-count">0</span></div>
-            <div id="workers-view"></div>
-          </div>
-          <div class="lane" id="lane-done">
-            <div class="lane-title"><span>Готово</span><span>ОР1</span></div>
-            <div class="done-card"><div><div class="big" id="done-count">0</div><div class="small">обслужено заявок</div></div></div>
-          </div>
-        </div>
-
-        <div class="banner" id="event-banner">
-          <span class="dot"></span>
-          <span id="event-text">Настройте модель и нажмите «Применить», затем шагайте или запустите авто-прогон.</span>
-          <span class="time" id="event-time"></span>
-        </div>
-
+        <div class="banner" id="event-banner"><span class="dot"></span><span id="event-text">Примените параметры и нажмите «Шаг» или запустите авто-прогон.</span><span class="time" id="event-time"></span></div>
         <div class="panel" style="padding:14px;margin-bottom:14px">
           <div class="btn-row" style="margin:0">
             <button class="btn" id="step-one">▶ Шаг</button>
-            <span style="display:flex;gap:6px;align-items:center">
-              <input id="steps-count" type="number" min="1" value="10" style="width:90px">
-              <button class="btn ghost" id="step-n">Выполнить шагов</button>
-            </span>
-            <span style="display:flex;gap:6px;align-items:center">
-              <input id="auto-bids" type="number" min="1" value="1000" style="width:110px">
-              <button class="btn warn" id="run-auto">Авто-прогон</button>
-            </span>
+            <span style="display:flex;gap:6px;align-items:center"><input id="steps-count" type="number" min="1" value="10" style="width:90px"><button class="btn ghost" id="step-n">Выполнить шагов</button></span>
+            <span style="display:flex;gap:6px;align-items:center"><input id="auto-bids" type="number" min="1" value="1000" style="width:110px"><button class="btn warn" id="run-auto">Авто-прогон</button></span>
             <button class="btn ok" id="run-precision">До точности (δ=0.1)</button>
             <span class="status-pill off" id="sim-status">не настроена</span>
           </div>
         </div>
-
         <div class="bottom">
           <div class="panel" style="padding:14px">
-            <div class="lane-title"><span>Календарь событий · ОД3</span><span id="events-count">0</span></div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>t, с</th><th>Событие</th><th>Источник</th><th>Заявка</th><th>Слот</th><th>Прибор</th></tr></thead>
-                <tbody id="events-body"></tbody>
-              </table>
-            </div>
-            <p class="hint" style="margin:8px 0 0">Клик по строке — показать путь выбранной заявки справа.</p>
+            <div class="d-title"><span>Календарь событий · ОД3</span><span id="events-count" class="d-badge">0</span></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>t, с</th><th>Событие</th><th>Источник</th><th>Заявка</th><th>Слот</th><th>Прибор</th></tr></thead>
+              <tbody id="events-body"></tbody>
+            </table></div>
+            <p class="hint" style="margin:8px 0 0">Клик по строке — путь заявки справа.</p>
           </div>
-
           <div class="panel" style="padding:14px">
-            <div class="lane-title"><span>Путь заявки</span><span id="path-bid">—</span></div>
+            <div class="d-title"><span>Путь заявки</span><span id="path-bid" class="d-badge">—</span></div>
             <div class="path" id="bid-path"><div class="empty">Выберите заявку в календаре событий.</div></div>
           </div>
         </div>
-
         <div class="summary-grid">
           <div class="panel" style="padding:14px">
-            <div class="lane-title"><span>Источники · ОР1</span><span id="sum-generated">—</span></div>
+            <div class="d-title"><span>Источники · ОР1</span><span id="sum-generated" class="d-badge">—</span></div>
             <div class="table-wrap"><table class="summary-table">
               <thead><tr><th>Источник</th><th>n</th><th>m</th><th>P отк</th><th>T ож</th><th>T обсл</th><th>T преб</th><th>D ож</th><th>D обсл</th></tr></thead>
               <tbody id="summary-sources"></tbody>
             </table></div>
           </div>
           <div class="panel" style="padding:14px">
-            <div class="lane-title"><span>Приборы · ОР1</span><span id="sum-total">—</span></div>
+            <div class="d-title"><span>Приборы · ОР1</span><span id="sum-total" class="d-badge">—</span></div>
             <div class="table-wrap"><table class="summary-table">
               <thead><tr><th>Прибор</th><th>Обслужено</th><th>K исп</th></tr></thead>
               <tbody id="summary-workers"></tbody>
             </table></div>
-            <div id="precision-box" class="iterations"></div>
+            <div id="precision-box" style="margin-top:8px"></div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== ЖИВОЙ ПРОГОН ==================== -->
+  <!-- ==================== РЕАЛЬНАЯ РАБОТА ==================== -->
   <section id="view-live" class="hidden">
     <div class="panel" style="margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <div>
-        <h2 style="margin:0">Живой прогон микросервисов</h2>
-        <p class="hint" style="margin:4px 0 0">Данные приходят от ДП и ДВ в <code>POST /intake/take</code>, <code>/task-status</code>, <code>/webhooks/reject</code>.</p>
+        <h2 style="margin:0">Реальная работа микросервисов</h2>
+        <p class="hint" style="margin:4px 0 0">События от ДП и ДВ: <code>POST /intake/take</code>, <code>/task-status</code>, <code>/webhooks/reject</code>. Диагностика воркеров — через ДВ.</p>
       </div>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
-        <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px">
-          <input type="checkbox" id="live-autorefresh" style="width:auto"> автообновление
-        </label>
+        <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px"><input type="checkbox" id="live-autorefresh" style="width:auto"> автообновление</label>
         <button class="btn ghost" id="live-refresh">Обновить</button>
-        <button class="btn danger" id="live-reset">Сбросить</button>
+        <button class="btn danger" id="live-reset">Сбросить статистику</button>
       </div>
     </div>
     <div class="metrics" id="live-metrics"></div>
     <div class="banner hidden" id="live-alert"><span class="dot"></span><span id="live-alert-text"></span></div>
-    <div class="bottom">
+    <div class="summary-grid" style="margin-top:0">
       <div class="panel" style="padding:14px">
-        <div class="lane-title"><span>Календарь событий · ОД3</span><span id="live-events-count">0</span></div>
-        <div class="table-wrap" style="max-height:520px">
-          <table>
-            <thead><tr><th>t</th><th>Событие</th><th>Источник</th><th>Заявка</th><th>Слот</th><th>Прибор</th></tr></thead>
-            <tbody id="live-events-body"></tbody>
-          </table>
-        </div>
+        <div class="d-title"><span>Воркеры у ДВ</span><span id="live-workers-count" class="d-badge">—</span></div>
+        <div class="table-wrap" style="max-height:220px"><table class="summary-table">
+          <thead><tr><th>ID</th><th>Статус</th><th>Приоритет</th><th>Текущая заявка</th><th>Начат</th></tr></thead>
+          <tbody id="live-workers"></tbody>
+        </table></div>
       </div>
       <div class="panel" style="padding:14px">
-        <div class="lane-title"><span>Сводка · ОР1</span><span id="live-total">—</span></div>
-        <div class="table-wrap"><table class="summary-table">
+        <div class="d-title"><span>Источники · ОР1</span><span id="live-generated" class="d-badge">—</span></div>
+        <div class="table-wrap" style="max-height:220px"><table class="summary-table">
           <thead><tr><th>Источник</th><th>n</th><th>m</th><th>P отк</th><th>T ож</th><th>T обсл</th><th>T преб</th></tr></thead>
           <tbody id="live-summary-sources"></tbody>
         </table></div>
-        <div class="table-wrap" style="margin-top:10px"><table class="summary-table">
+      </div>
+    </div>
+    <div class="bottom" style="margin-top:14px">
+      <div class="panel" style="padding:14px">
+        <div class="d-title"><span>Календарь событий · ОД3</span><span id="live-events-count" class="d-badge">0</span></div>
+        <div class="table-wrap" style="max-height:460px"><table>
+          <thead><tr><th>t</th><th>Событие</th><th>Источник</th><th>Заявка</th><th>Слот</th><th>Прибор</th></tr></thead>
+          <tbody id="live-events-body"></tbody>
+        </table></div>
+      </div>
+      <div class="panel" style="padding:14px">
+        <div class="d-title"><span>Приборы · ОР1</span><span id="live-total" class="d-badge">—</span></div>
+        <div class="table-wrap"><table class="summary-table">
           <thead><tr><th>Прибор</th><th>Обслужено</th><th>K исп</th></tr></thead>
           <tbody id="live-summary-workers"></tbody>
         </table></div>
@@ -396,19 +395,11 @@
 <script>
 (() => {
   "use strict";
-
-  const $ = (sel) => document.querySelector(sel);
+  const $ = (s) => document.querySelector(s);
   const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toFixed(d);
   const pct = (x) => `${(Number(x) * 100).toFixed(1)}%`;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  const KIND_RU = {
-    stored: "постановка в буфер",
-    buffer_reject: "отказ (буфер полон)",
-    tech_reject: "техническая потеря",
-    taken: "выбор на прибор",
-    done: "обслуживание завершено",
-  };
+  const KIND_RU = { stored: "постановка в буфер", buffer_reject: "отказ (буфер полон)", tech_reject: "техническая потеря", taken: "выбор на прибор", done: "обслуживание завершено" };
 
   const DEFAULT_CONFIG = {
     buffer_capacity: 10,
@@ -426,189 +417,73 @@
   };
 
   const app = {
-    config: structuredClone(DEFAULT_CONFIG),
-    state: null,
-    events: [],
-    summary: null,
-    precision: null,
-    iterations: [],
-    selectedBid: null,
-    liveTimer: null,
+    config: structuredClone(DEFAULT_CONFIG), state: null, events: [], summary: null, precision: null, iterations: [],
+    selectedBid: null, live: null, liveEvents: [], liveTimer: null, vizSource: "model",
   };
 
-  // ---------- API ----------
   async function api(path, method = "GET", body) {
     const opts = { method, headers: {} };
-    if (body !== undefined) {
-      opts.headers["Content-Type"] = "application/json";
-      opts.body = JSON.stringify(body);
-    }
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
     const res = await fetch(path, opts);
-    if (!res.ok) {
-      let detail = res.statusText;
-      try { const j = await res.json(); detail = j.detail || JSON.stringify(j); } catch (_) {}
-      throw new Error(`${res.status}: ${detail}`);
-    }
+    if (!res.ok) { let d = res.statusText; try { const j = await res.json(); d = j.detail || JSON.stringify(j); } catch (_) {} throw new Error(`${res.status}: ${d}`); }
     return res.status === 204 ? null : res.json();
   }
-
   let toastTimer = null;
-  function toast(message, isError = false) {
-    const el = $("#toast");
-    el.textContent = message;
-    el.classList.toggle("error", isError);
-    el.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
-  }
+  function toast(m, err = false) { const el = $("#toast"); el.textContent = m; el.classList.toggle("error", err); el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3500); }
 
-  // ---------- Конфигурация ----------
+  // ---------- Конфиг ----------
   function renderConfigForm() {
     $("#cfg-capacity").value = app.config.buffer_capacity;
     $("#sources-form").innerHTML = app.config.sources.map((s, i) => `
-      <div class="row-item">
-        <button class="del" data-del-source="${i}" title="Удалить">×</button>
-        <label>Имя</label>
-        <input data-src-name="${i}" value="${esc(s.name)}">
+      <div class="row-item"><button class="del" data-del-source="${i}">×</button>
+        <label>Имя</label><input data-src-name="${i}" value="${esc(s.name)}">
         <div class="grid2">
-          <div><label>Тип</label>
-            <select data-src-type="${i}">
-              ${["production", "staging", "test"].map((t) => `<option value="${t}" ${s.source_type === t ? "selected" : ""}>${t}</option>`).join("")}
-            </select>
-          </div>
-          <div><label>Интервал</label>
-            <div class="grid2">
-              <input type="number" step="0.1" min="0.1" data-src-min="${i}" value="${s.interval_min}">
-              <input type="number" step="0.1" min="0.1" data-src-max="${i}" value="${s.interval_max}">
-            </div>
-          </div>
-        </div>
-      </div>`).join("");
-
+          <div><label>Тип</label><select data-src-type="${i}">${["production","staging","test"].map((t) => `<option value="${t}" ${s.source_type===t?"selected":""}>${t}</option>`).join("")}</select></div>
+          <div><label>Интервал</label><div class="grid2"><input type="number" step="0.1" min="0.1" data-src-min="${i}" value="${s.interval_min}"><input type="number" step="0.1" min="0.1" data-src-max="${i}" value="${s.interval_max}"></div></div>
+        </div></div>`).join("");
     $("#workers-form").innerHTML = app.config.workers.map((w, i) => `
-      <div class="row-item">
-        <button class="del" data-del-worker="${i}" title="Удалить">×</button>
+      <div class="row-item"><button class="del" data-del-worker="${i}">×</button>
         <div class="grid3">
           <div><label>ID</label><input type="number" min="1" data-wrk-id="${i}" value="${w.worker_id}"></div>
           <div><label>Приоритет</label><input type="number" min="1" data-wrk-priority="${i}" value="${w.priority}"></div>
           <div><label>Среднее, с</label><input type="number" min="0.1" step="0.1" data-wrk-mean="${i}" value="${w.mean_service_time}"></div>
-        </div>
-      </div>`).join("");
+        </div></div>`).join("");
   }
-
   function readConfigForm() {
     const cfg = {
       buffer_capacity: Math.max(1, Number($("#cfg-capacity").value) || 1),
-      sources: app.config.sources.map((_, i) => ({
-        name: $(`[data-src-name="${i}"]`).value.trim() || `agent-${i + 1}`,
-        source_type: $(`[data-src-type="${i}"]`).value,
-        interval_min: Number($(`[data-src-min="${i}"]`).value),
-        interval_max: Number($(`[data-src-max="${i}"]`).value),
-      })),
-      workers: app.config.workers.map((_, i) => ({
-        worker_id: Number($(`[data-wrk-id="${i}"]`).value),
-        priority: Number($(`[data-wrk-priority="${i}"]`).value),
-        mean_service_time: Number($(`[data-wrk-mean="${i}"]`).value),
-      })),
+      sources: app.config.sources.map((_, i) => ({ name: $(`[data-src-name="${i}"]`).value.trim() || `agent-${i+1}`, source_type: $(`[data-src-type="${i}"]`).value, interval_min: Number($(`[data-src-min="${i}"]`).value), interval_max: Number($(`[data-src-max="${i}"]`).value) })),
+      workers: app.config.workers.map((_, i) => ({ worker_id: Number($(`[data-wrk-id="${i}"]`).value), priority: Number($(`[data-wrk-priority="${i}"]`).value), mean_service_time: Number($(`[data-wrk-mean="${i}"]`).value) })),
     };
-    for (const s of cfg.sources) {
-      if (!s.name || !(s.interval_min > 0) || !(s.interval_max >= s.interval_min)) {
-        throw new Error(`Проверьте источник ${s.name || "?"}: нужен интервал 0 < min ≤ max`);
-      }
-    }
-    for (const w of cfg.workers) {
-      if (!(w.worker_id >= 1) || !(w.priority >= 1) || !(w.mean_service_time > 0)) {
-        throw new Error("Проверьте приборы: ID/приоритет ≥ 1, среднее время > 0");
-      }
-    }
+    for (const s of cfg.sources) if (!s.name || !(s.interval_min > 0) || !(s.interval_max >= s.interval_min)) throw new Error(`Источник ${s.name || "?"}: нужен интервал 0 < min ≤ max`);
+    for (const w of cfg.workers) if (!(w.worker_id >= 1) || !(w.priority >= 1) || !(w.mean_service_time > 0)) throw new Error("Приборы: ID/приоритет ≥ 1, среднее > 0");
     if (!cfg.sources.length || !cfg.workers.length) throw new Error("Нужен хотя бы один источник и один прибор");
     return cfg;
   }
 
-  // ---------- Рендер ----------
-  function render() {
-    const st = app.state;
-    const configured = st && st.configured;
+  // ---------- Данные ----------
+  async function refreshState() { app.state = await api("/simulation/state"); $("#sim-status").textContent = app.state.configured ? "настроена" : "не настроена"; $("#sim-status").className = "status-pill " + (app.state.configured ? "on" : "off"); }
+  async function fetchEvents() { app.events = await api("/timeline"); }
+  async function fetchSummary() { try { [app.summary, app.precision] = await Promise.all([api("/summary"), api("/precision")]); } catch (e) { console.warn(e); } }
+  async function fetchLive() { app.live = await api("/live/state"); app.liveEvents = await api("/timeline"); }
 
-    const metrics = [
-      { k: "Модельное время", v: configured ? `${fmt(st.now)} с` : "—" },
-      { k: "Сгенерировано", v: configured ? st.generated : "—" },
-      { k: "Отказов", v: configured ? st.rejected : "—", cls: configured && st.p_reject > 0.1 ? "danger" : "" },
-      { k: "P отк", v: configured ? pct(st.p_reject) : "—", cls: configured ? (st.p_reject > 0.1 ? "danger" : "ok") : "" },
-      { k: "Буфер", v: configured ? `${st.buffer.length} / ${st.buffer_capacity}` : "—" },
-    ];
-    $("#metrics").innerHTML = metrics.map((m) => `
-      <div class="metric"><div class="k">${m.k}</div><div class="v ${m.cls || ""}">${m.v}</div></div>`).join("");
-
-    const last = st?.last_event || app.events[app.events.length - 1] || null;
-    const activeSource = last?.source_name;
-    const activeSlot = last && ["stored", "taken"].includes(last.kind) ? last.slot : null;
-    const activeWorker = last?.worker_id;
-
-    // источники
-    const sourceNames = configured ? Object.keys(st.source_generated) : [];
-    const sourceCfg = new Map(app.config.sources.map((s) => [s.name, s]));
-    $("#sources-view").innerHTML = sourceNames.length ? sourceNames.map((name) => {
-      const cfg = sourceCfg.get(name) || { source_type: "test" };
-      const gen = st.source_generated[name] || 0;
-      const rej = st.source_rejected[name] || 0;
-      const p = gen ? rej / gen : 0;
-      const active = name === activeSource;
-      const rejectCls = last && name === activeSource && ["buffer_reject", "tech_reject"].includes(last.kind) ? "reject" : "";
-      return `<div class="source-card ${active ? "active" : ""} ${rejectCls}">
-        <div class="card-top">${esc(name)} <span class="badge ${cfg.source_type}">${cfg.source_type}</span></div>
-        <div class="card-sub">n=${gen} · m=${rej} · P=${pct(p)}</div>
-      </div>`;
-    }).join("") : `<div class="empty">Нет данных</div>`;
-
-    // буфер
-    const slots = configured ? st.buffer_slots : [];
-    $("#buffer-view").innerHTML = slots.length ? slots.map((s) => {
-      const occupied = s.bid_id !== null;
-      const active = activeSlot === s.slot;
-      const rejected = last && last.kind === "buffer_reject" && active;
-      return `<div class="slot ${occupied ? "occupied" : ""} ${active ? "active" : ""} ${rejected ? "rejected" : ""}" title="Слот ${s.slot}">
-        <span class="idx">${s.slot}</span>
-        ${occupied ? `<span class="bid">#${s.bid_id}</span><span class="src">${esc(s.source_name)}</span>` : `<span class="src">свободно</span>`}
-      </div>`;
-    }).join("") : `<div class="empty">Настройте модель</div>`;
-
-    // приборы
-    const workers = configured ? st.workers : [];
-    $("#workers-view").innerHTML = workers.length ? workers.map((w) => {
-      const active = w.worker_id === activeWorker;
-      const done = last && last.kind === "done" && active;
-      return `<div class="worker-card ${w.busy ? "busy" : ""} ${active ? "active" : ""} ${done ? "done" : ""}">
-        <div class="card-top">П${w.worker_id} <span class="badge">priority ${w.priority}</span></div>
-        <div class="card-sub">${w.busy ? `занят · заявка #${w.current_bid_id} · ${esc(w.source_name || "")}` : "свободен"}</div>
-      </div>`;
-    }).join("") : `<div class="empty">Нет приборов</div>`;
-
-    const doneCount = app.summary ? app.summary.workers.reduce((a, w) => a + w.served, 0) : app.events.filter((e) => e.kind === "done").length;
-    $("#done-count").textContent = doneCount;
-    $("#src-count").textContent = sourceNames.length;
-    $("#buf-count").textContent = configured ? `${st.buffer.length}/${st.buffer_capacity}` : "0";
-    $("#wrk-count").textContent = workers.length;
-
-    // баннер
-    const banner = $("#event-banner");
-    banner.className = "banner " + (last ? last.kind : "");
-    $("#event-text").textContent = last ? describeEvent(last) : "Событий пока нет. Нажмите «Шаг» или запустите авто-прогон.";
-    $("#event-time").textContent = last ? `t = ${fmt(last.at, 3)} с` : "";
-
-    // источники / приборы в пайплайне подсветка
-    $("#lane-sources").classList.toggle("flow", !!last && ["stored", "buffer_reject", "tech_reject"].includes(last.kind));
-    $("#lane-buffer").classList.toggle("flow", !!last && ["stored", "taken", "buffer_reject"].includes(last.kind));
-    $("#lane-workers").classList.toggle("flow", !!last && ["taken", "done"].includes(last.kind));
-    $("#lane-done").classList.toggle("flow", !!last && last.kind === "done");
-
-    renderEvents();
-    renderPath();
-    renderSummary();
+  async function configure(silent = false) {
+    const cfg = readConfigForm(); app.config = cfg; localStorage.setItem("smo-config", JSON.stringify(cfg));
+    await api("/simulation/configure", "POST", cfg);
+    app.events = []; app.selectedBid = null; app.iterations = [];
+    await refreshState(); await fetchSummary(); renderModes(); renderViz();
+    if (!silent) toast("Конфигурация применена");
   }
+  async function stepOnce() { const r = await api("/simulation/step", "POST"); if (r.event) app.events.push(r.event); app.state = r.state; await fetchSummary(); renderModes(); renderViz(); }
+  async function stepMany() { const count = Math.max(1, Number($("#steps-count").value) || 1); const r = await api("/simulation/steps", "POST", { count }); app.events.push(...r.events); app.state = r.state; await fetchSummary(); renderModes(); renderViz(); toast(`Выполнено шагов: ${r.events.length}`); }
+  async function runAuto() { const maxBids = Math.max(1, Number($("#auto-bids").value) || 1000); const r = await api("/simulation/run", "POST", { max_bids: maxBids }); app.summary = r.summary; app.iterations = []; await refreshState(); await fetchEvents(); await fetchSummary(); renderModes(); renderViz(); toast(`Прогон: ${r.summary.generated} заявок, P отк = ${pct(r.summary.p_reject)}`); }
+  async function runPrecision() { const r = await api("/simulation/run", "POST", { until_precision: true, max_iterations: 20 }); app.summary = r.summary; app.iterations = r.iterations || []; await refreshState(); await fetchEvents(); await fetchSummary(); renderModes(); renderViz(); toast(`До точности: ${app.iterations.length} итераций`); }
+  async function resetSim() { await api("/simulation/reset", "POST"); app.events = []; app.selectedBid = null; app.summary = null; app.precision = null; app.iterations = []; await refreshState(); renderModes(); renderViz(); toast("Модель сброшена"); }
 
+  // ---------- Общие рендеры ----------
+  function metricCard(k, v, cls = "") { return `<div class="metric"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`; }
   function describeEvent(ev) {
-    const src = `${ev.source_name}`;
+    const src = ev.source_name;
     switch (ev.kind) {
       case "stored": return `Заявка #${ev.bid_id} от ${src} → слот ${ev.slot} (Д1ОЗ3)`;
       case "buffer_reject": return `Заявка #${ev.bid_id} от ${src} — отказ: буфер полон (Д1ОО5)`;
@@ -618,295 +493,195 @@
       default: return JSON.stringify(ev);
     }
   }
-
-  function renderEvents() {
-    const rows = app.events.slice(-300).reverse();
-    $("#events-count").textContent = app.events.length;
-    $("#events-body").innerHTML = rows.length ? rows.map((e) => {
-      const selected = e.bid_id === app.selectedBid ? "selected" : "";
-      return `<tr class="${selected}" data-bid="${e.bid_id}">
-        <td>${fmt(e.at, 3)}</td>
-        <td><span class="kind"><i class="k-${e.kind}"></i>${KIND_RU[e.kind] || e.kind}</span></td>
-        <td>${esc(e.source_name)}</td>
-        <td>#${e.bid_id}</td>
-        <td>${e.slot ?? "—"}</td>
-        <td>${e.worker_id ?? "—"}</td>
-      </tr>`;
-    }).join("") : `<tr><td colspan="6"><div class="empty">Событий пока нет</div></td></tr>`;
+  function renderCalendar(bodySel, countSel, events) {
+    $(countSel).textContent = events.length;
+    const rows = events.slice(-300).reverse();
+    $(bodySel).innerHTML = rows.length ? rows.map((e) => `<tr class="${e.bid_id === app.selectedBid ? "selected" : ""}" data-bid="${e.bid_id}">
+        <td>${fmt(e.at, 3)}</td><td><span class="kind"><i class="k-${e.kind}"></i>${KIND_RU[e.kind] || e.kind}</span></td>
+        <td>${esc(e.source_name)}</td><td>#${e.bid_id}</td><td>${e.slot ?? "—"}</td><td>${e.worker_id ?? "—"}</td></tr>`).join("")
+      : `<tr><td colspan="6"><div class="empty">Событий пока нет</div></td></tr>`;
   }
-
   function renderPath() {
-    const bid = app.selectedBid;
-    $("#path-bid").textContent = bid ? `#${bid}` : "—";
-    if (!bid) {
-      $("#bid-path").innerHTML = `<div class="empty">Выберите заявку в календаре событий.</div>`;
-      return;
-    }
+    const bid = app.selectedBid; $("#path-bid").textContent = bid ? `#${bid}` : "—";
+    if (!bid) { $("#bid-path").innerHTML = `<div class="empty">Выберите заявку в календаре событий.</div>`; return; }
     const evs = app.events.filter((e) => e.bid_id === bid).sort((a, b) => a.at - b.at);
-    if (!evs.length) {
-      $("#bid-path").innerHTML = `<div class="empty">События для заявки #${bid} не найдены (возможно, вне последнего окна).</div>`;
-      return;
-    }
-    const steps = evs.map((e, i) => {
-      const reject = ["buffer_reject", "tech_reject"].includes(e.kind);
-      const done = e.kind === "done";
-      return `<div class="path-step ${reject ? "reject" : ""} ${done ? "done" : ""}">
-        <div class="num">${i + 1}</div>
-        <div><div>${describeEvent(e)}</div><div class="meta">t = ${fmt(e.at, 3)} с</div></div>
-      </div>`;
-    }).join("");
-    const first = evs[0].at;
-    const last = evs[evs.length - 1].at;
-    const total = last - first;
-    $("#bid-path").innerHTML = steps + `<div class="hint">В системе: <b>${fmt(total, 3)} с</b></div>`;
+    if (!evs.length) { $("#bid-path").innerHTML = `<div class="empty">События для заявки #${bid} не найдены.</div>`; return; }
+    const steps = evs.map((e, i) => { const rej = ["buffer_reject","tech_reject"].includes(e.kind); const done = e.kind === "done";
+      return `<div class="path-step ${rej?"reject":""} ${done?"done":""}"><div class="num">${i+1}</div><div><div>${describeEvent(e)}</div><div class="meta">t = ${fmt(e.at,3)} с</div></div></div>`; }).join("");
+    $("#bid-path").innerHTML = steps + `<div class="hint">В системе: <b>${fmt(evs.at(-1).at - evs[0].at,3)} с</b></div>`;
   }
-
-  function renderSummary() {
-    const s = app.summary;
-    if (!s) {
-      $("#summary-sources").innerHTML = `<tr><td colspan="9"><div class="empty">Нет данных</div></td></tr>`;
-      $("#summary-workers").innerHTML = `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`;
-      $("#sum-generated").textContent = "—";
-      $("#sum-total").textContent = "—";
-      return;
-    }
+  function renderSummaryTables(s) {
+    if (!s) { $("#summary-sources").innerHTML = `<tr><td colspan="9"><div class="empty">Нет данных</div></td></tr>`; $("#summary-workers").innerHTML = `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`; $("#sum-generated").textContent = "—"; $("#sum-total").textContent = "—"; return; }
     $("#sum-generated").textContent = `n=${s.generated} · m=${s.rejected} · P=${pct(s.p_reject)}`;
     $("#sum-total").textContent = `T=${fmt(s.total_time)} с`;
-    $("#summary-sources").innerHTML = s.sources.length ? s.sources.map((x) => `
-      <tr><td>${esc(x.name)}</td><td>${x.generated}</td><td>${x.rejected}</td>
-      <td>${pct(x.p_reject)}</td><td>${fmt(x.t_wait)}</td><td>${fmt(x.t_service)}</td>
-      <td>${fmt(x.t_total)}</td><td>${fmt(x.d_wait)}</td><td>${fmt(x.d_service)}</td></tr>`).join("")
-      : `<tr><td colspan="9"><div class="empty">Нет данных</div></td></tr>`;
-    $("#summary-workers").innerHTML = s.workers.length ? s.workers.map((w) => `
-      <tr><td>П${w.worker_id}</td><td>${w.served}</td><td>${pct(w.utilization)}</td></tr>`).join("")
-      : `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`;
-
+    $("#summary-sources").innerHTML = s.sources.length ? s.sources.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.generated}</td><td>${x.rejected}</td><td>${pct(x.p_reject)}</td><td>${fmt(x.t_wait)}</td><td>${fmt(x.t_service)}</td><td>${fmt(x.t_total)}</td><td>${fmt(x.d_wait)}</td><td>${fmt(x.d_service)}</td></tr>`).join("") : `<tr><td colspan="9"><div class="empty">Нет данных</div></td></tr>`;
+    $("#summary-workers").innerHTML = s.workers.length ? s.workers.map((w) => `<tr><td>П${w.worker_id}</td><td>${w.served}</td><td>${pct(w.utilization)}</td></tr>`).join("") : `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`;
     const p = app.precision;
-    const iters = app.iterations;
-    $("#precision-box").innerHTML = `
-      <div class="hint" style="margin-top:8px">
-        ${p ? `N текущее: <b>${p.n_current}</b> · p: <b>${p.p_current.toFixed(5)}</b> · N требуемое: <b>${p.n_required ?? "—"}</b> · t=${p.confidence}, δ=${p.delta}` : ""}
-      </div>
-      ${iters.length ? `<div class="table-wrap" style="max-height:160px;margin-top:8px"><table class="summary-table">
-        <thead><tr><th>Итерация</th><th>N</th><th>p</th><th>N'</th></tr></thead>
-        <tbody>${iters.map((it, i) => `<tr><td>${i + 1}</td><td>${it.n}</td><td>${it.p.toFixed(5)}</td><td>${it.n_next ?? "—"}</td></tr>`).join("")}</tbody>
-      </table></div>` : ""}`;
+    $("#precision-box").innerHTML = `${p ? `<div class="hint">N текущее: <b>${p.n_current}</b> · p: <b>${p.p_current.toFixed(5)}</b> · N требуемое: <b>${p.n_required ?? "—"}</b></div>` : ""}
+      ${app.iterations.length ? `<div class="table-wrap" style="max-height:140px;margin-top:8px"><table class="summary-table"><thead><tr><th>Итерация</th><th>N</th><th>p</th><th>N'</th></tr></thead><tbody>${app.iterations.map((it,i)=>`<tr><td>${i+1}</td><td>${it.n}</td><td>${it.p.toFixed(5)}</td><td>${it.n_next ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
   }
 
-  // ---------- Действия ----------
-  async function refreshState() {
-    app.state = await api("/simulation/state");
-    $("#sim-status").textContent = app.state.configured ? "настроена" : "не настроена";
-    $("#sim-status").className = "status-pill " + (app.state.configured ? "on" : "off");
+  // ---------- Вкладка «Пошаговый + автоматический» ----------
+  function renderModes() {
+    const st = app.state; const c = st && st.configured;
+    const last = st?.last_event || app.events.at(-1) || null;
+    $("#metrics").innerHTML = [
+      metricCard("Модельное время", c ? `${fmt(st.now)} с` : "—"),
+      metricCard("Сгенерировано", c ? st.generated : "—"),
+      metricCard("Отказов", c ? st.rejected : "—", c && st.p_reject > 0.1 ? "danger" : ""),
+      metricCard("P отк", c ? pct(st.p_reject) : "—", c ? (st.p_reject > 0.1 ? "danger" : "ok") : ""),
+      metricCard("Буфер", c ? `${st.buffer.length} / ${st.buffer_capacity}` : "—"),
+    ].join("");
+    const b = $("#event-banner"); b.className = "banner " + (last ? last.kind : "");
+    $("#event-text").textContent = last ? describeEvent(last) : "Примените параметры и нажмите «Шаг» или запустите авто-прогон.";
+    $("#event-time").textContent = last ? `t = ${fmt(last.at,3)} с` : "";
+    renderCalendar("#events-body", "#events-count", app.events);
+    renderPath(); renderSummaryTables(app.summary);
   }
 
-  async function fetchEvents() {
-    app.events = await api("/timeline");
+  // ---------- Визуализация ----------
+  function activateFlows(kind) {
+    document.querySelectorAll(".d-arrow, .d-link, .d-node").forEach((el) => el.classList.remove("active", "reject"));
+    const on = (sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add("active"));
+    const rej = (sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add("reject"));
+    if (!kind) return;
+    if (kind === "stored") { on('[data-flow="collect"]'); on('[data-flow="put"]'); on("#n-intake"); on("#n-buffer"); }
+    else if (kind === "buffer_reject" || kind === "tech_reject") { rej('[data-flow="put"]'); rej("#n-buffer"); rej('[data-flow="stats"]'); }
+    else if (kind === "taken") { on('[data-flow="pull"]'); on('[data-flow="push"]'); on("#n-dispatcher"); on("#n-workers"); }
+    else if (kind === "done") { on('[data-flow="db"]'); on("#n-workers"); on("#n-influx"); }
   }
 
-  async function fetchSummary() {
-    try {
-      [app.summary, app.precision] = await Promise.all([api("/summary"), api("/precision")]);
-    } catch (e) { console.warn(e); }
-  }
+  function renderViz() {
+    const real = app.vizSource === "real";
+    let sources, buffer, workers, dispatcherWorkers, last, stats, influx, pd, capacity, inSystem;
 
-  async function configure(silent = false) {
-    const cfg = readConfigForm();
-    app.config = cfg;
-    localStorage.setItem("smo-config", JSON.stringify(cfg));
-    await api("/simulation/configure", "POST", cfg);
-    app.events = [];
-    app.selectedBid = null;
-    app.iterations = [];
-    await refreshState();
-    await fetchSummary();
-    render();
-    if (!silent) toast("Конфигурация применена");
-  }
-
-  async function stepOnce() {
-    const res = await api("/simulation/step", "POST");
-    if (res.event) app.events.push(res.event);
-    app.state = res.state;
-    await fetchSummary();
-    render();
-  }
-
-  async function stepMany() {
-    const count = Math.max(1, Number($("#steps-count").value) || 1);
-    const res = await api("/simulation/steps", "POST", { count });
-    app.events.push(...res.events);
-    app.state = res.state;
-    await fetchSummary();
-    render();
-    toast(`Выполнено шагов: ${res.events.length}`);
-  }
-
-  async function runAuto() {
-    const maxBids = Math.max(1, Number($("#auto-bids").value) || 1000);
-    const res = await api("/simulation/run", "POST", { max_bids: maxBids });
-    app.summary = res.summary;
-    app.iterations = [];
-    await refreshState();
-    await fetchEvents();
-    await fetchSummary();
-    render();
-    toast(`Прогон завершён: ${res.summary.generated} заявок, P отк = ${pct(res.summary.p_reject)}`);
-  }
-
-  async function runPrecision() {
-    const res = await api("/simulation/run", "POST", { until_precision: true, max_iterations: 20 });
-    app.summary = res.summary;
-    app.iterations = res.iterations || [];
-    await refreshState();
-    await fetchEvents();
-    await fetchSummary();
-    render();
-    toast(`До точности: ${app.iterations.length} итераций, N ≈ ${app.iterations.at(-1)?.n ?? "—"}`);
-  }
-
-  async function resetSim() {
-    await api("/simulation/reset", "POST");
-    app.events = [];
-    app.selectedBid = null;
-    app.summary = null;
-    app.precision = null;
-    app.iterations = [];
-    await refreshState();
-    render();
-    toast("Модель сброшена");
-  }
-
-  // ---------- Живой режим ----------
-  async function refreshLive() {
-    try {
-      const [summary, events, precision] = await Promise.all([
-        api("/summary"), api("/timeline"), api("/precision"),
-      ]);
-      $("#live-metrics").innerHTML = [
-        { k: "Сгенерировано", v: summary.generated },
-        { k: "Отказов", v: summary.rejected },
-        { k: "P отк", v: pct(summary.p_reject), cls: summary.p_reject > 0.1 ? "danger" : "ok" },
-        { k: "Время реализации", v: `${fmt(summary.total_time)} с` },
-        { k: "N требуемое", v: precision.n_required ?? "—" },
-      ].map((m) => `<div class="metric"><div class="k">${m.k}</div><div class="v ${m.cls || ""}">${m.v}</div></div>`).join("");
-
-      const alert = $("#live-alert");
-      if (summary.generated > 20 && summary.p_reject >= 0.9) {
-        alert.classList.remove("hidden");
-        $("#live-alert-text").innerHTML =
-          "Почти все заявки получают отказ: буфер не разбирается. Проверьте, что ДВ запущен и воркеры зарегистрированы: " +
-          "<code>curl localhost:8001/workers</code> и <code>docker compose logs dispatcher worker</code>.";
-      } else {
-        alert.classList.add("hidden");
-      }
-
-      $("#live-events-count").textContent = events.length;
-      $("#live-events-body").innerHTML = events.slice(-300).reverse().map((e) => `
-        <tr><td>${fmt(e.at, 3)}</td>
-        <td><span class="kind"><i class="k-${e.kind}"></i>${KIND_RU[e.kind] || e.kind}</span></td>
-        <td>${esc(e.source_name)}</td><td>#${e.bid_id}</td>
-        <td>${e.slot ?? "—"}</td><td>${e.worker_id ?? "—"}</td></tr>`).join("")
-        || `<tr><td colspan="6"><div class="empty">Событий пока нет</div></td></tr>`;
-
-      $("#live-total").textContent = `T=${fmt(summary.total_time)} с`;
-      $("#live-summary-sources").innerHTML = summary.sources.map((x) => `
-        <tr><td>${esc(x.name)}</td><td>${x.generated}</td><td>${x.rejected}</td>
-        <td>${pct(x.p_reject)}</td><td>${fmt(x.t_wait)}</td><td>${fmt(x.t_service)}</td><td>${fmt(x.t_total)}</td></tr>`).join("")
-        || `<tr><td colspan="7"><div class="empty">Нет данных</div></td></tr>`;
-      $("#live-summary-workers").innerHTML = summary.workers.map((w) => `
-        <tr><td>П${w.worker_id}</td><td>${w.served}</td><td>${pct(w.utilization)}</td></tr>`).join("")
-        || `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`;
-    } catch (e) {
-      toast(`Не удалось загрузить живой прогон: ${e.message}`, true);
-    }
-  }
-
-  function setLiveAutoRefresh(on) {
-    clearInterval(app.liveTimer);
-    if (on) app.liveTimer = setInterval(refreshLive, 3000);
-  }
-
-  // ---------- События UI ----------
-  function bind() {
-    document.querySelectorAll(".tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        const view = tab.dataset.view;
-        $("#view-model").classList.toggle("hidden", view !== "model");
-        $("#view-live").classList.toggle("hidden", view !== "live");
-        if (view === "live") refreshLive();
+    if (real) {
+      const s = app.live?.summary;
+      sources = (s?.sources || []).map((x) => ({ name: x.name, source_type: x.source_type, generated: x.generated, rejected: x.rejected }));
+      capacity = app.live?.buffer_capacity ?? 0; inSystem = app.live?.in_system ?? 0;
+      buffer = Array.from({ length: capacity }, (_, i) => ({ slot: i, bid_id: i < inSystem ? "?" : null, source_name: i < inSystem ? "≈" : null }));
+      dispatcherWorkers = app.live?.workers?.workers || [];
+      workers = dispatcherWorkers.length ? dispatcherWorkers.map((w) => ({ worker_id: w.worker_id, priority: w.priority, status: w.status, current_bid_id: w.current_bid_id, source_name: null }))
+                                        : (s?.workers || []).map((w) => ({ worker_id: w.worker_id, priority: "—", status: "—", current_bid_id: null, served: w.served, utilization: w.utilization }));
+      last = app.liveEvents.at(-1) || null;
+      stats = s ? `n=${s.generated} · m=${s.rejected} · P=${pct(s.p_reject)}` : "нет данных";
+      influx = "активна"; pd = "ожидает";
+    } else {
+      const st = app.state; const c = st?.configured;
+      const generatedNames = c ? Object.keys(st.source_generated) : [];
+      const names = generatedNames.length ? generatedNames : (c ? app.config.sources.map((x) => x.name) : []);
+      sources = names.map((name) => {
+        const cfg = app.config.sources.find((x) => x.name === name) || { source_type: "test" };
+        return { name, source_type: cfg.source_type, generated: st.source_generated?.[name] || 0, rejected: st.source_rejected?.[name] || 0 };
       });
-    });
+      buffer = c ? st.buffer_slots : []; capacity = c ? st.buffer_capacity : 0; inSystem = c ? st.buffer.length : 0;
+      workers = c ? st.workers : [];
+      dispatcherWorkers = workers;
+      last = st?.last_event || app.events.at(-1) || null;
+      const s = app.summary; stats = s ? `n=${s.generated} · m=${s.rejected} · P=${pct(s.p_reject)}` : "—";
+      influx = workers.some((w) => w.busy) ? "запись" : "ожидает"; pd = "ожидает";
+    }
 
-    $("#add-source").addEventListener("click", () => {
-      const i = app.config.sources.length + 1;
-      app.config.sources.push({ name: `agent-${i}`, source_type: "test", interval_min: 1, interval_max: 4 });
-      renderConfigForm();
-    });
-    $("#add-worker").addEventListener("click", () => {
-      const id = Math.max(0, ...app.config.workers.map((w) => w.worker_id)) + 1;
-      app.config.workers.push({ worker_id: id, priority: id, mean_service_time: 1.8 });
-      renderConfigForm();
-    });
-    $("#sources-form").addEventListener("click", (e) => {
-      const idx = e.target.dataset.delSource;
-      if (idx === undefined) return;
-      app.config.sources.splice(Number(idx), 1);
-      renderConfigForm();
-    });
-    $("#workers-form").addEventListener("click", (e) => {
-      const idx = e.target.dataset.delWorker;
-      if (idx === undefined) return;
-      app.config.workers.splice(Number(idx), 1);
-      renderConfigForm();
-    });
+    const activeSource = last?.source_name, activeSlot = last && ["stored","taken"].includes(last.kind) ? last.slot : null, activeWorker = last?.worker_id;
+    const rejectedLast = last && ["buffer_reject","tech_reject"].includes(last.kind);
 
+    $("#n-sources-count").textContent = sources.length;
+    $("#d-sources").innerHTML = sources.length ? sources.map((s) => { const p = s.generated ? s.rejected / s.generated : 0;
+      return `<div class="d-item ${s.name === activeSource ? (rejectedLast ? "reject" : "active") : ""}"><div class="t"><span>${esc(s.name)}</span><span class="badge ${s.source_type}">${s.source_type}</span></div><div class="s">n=${s.generated} · m=${s.rejected} · P=${pct(p)}</div></div>`; }).join("") : `<div class="empty">нет источников</div>`;
+
+    $("#n-buffer-count").textContent = `${inSystem}/${capacity}`;
+    $("#d-slots").innerHTML = buffer.length ? buffer.map((s) => `<div class="d-slot ${s.bid_id !== null && s.bid_id !== undefined ? "occ" : ""} ${activeSlot === s.slot ? (rejectedLast ? "rejected" : "active") : ""}">${s.bid_id ?? ""}</div>`).join("") : `<div class="empty">нет данных</div>`;
+
+    $("#n-workers-count").textContent = workers.length;
+    $("#d-workers").innerHTML = workers.length ? workers.map((w) => `<div class="d-item ${w.worker_id === activeWorker ? "active" : ""}"><div class="t"><span>П${w.worker_id}</span><span class="badge">${w.status || (w.busy ? "BUSY" : "IDLE")}</span></div><div class="s">${w.current_bid_id ? `заявка #${w.current_bid_id}` : (w.served !== undefined ? `served=${w.served} · K=${fmt(w.utilization,2)}` : "свободен")}</div></div>`).join("") : `<div class="empty">нет воркеров</div>`;
+
+    const busy = dispatcherWorkers.filter((w) => (w.status || (w.busy ? "BUSY" : "IDLE")) === "BUSY").length;
+    $("#d-dispatcher").innerHTML = `<div class="d-item"><div class="t"><span>зарегистрировано</span><b>${dispatcherWorkers.length}</b></div><div class="s">заняты: ${busy} · idle: ${Math.max(0, dispatcherWorkers.length - busy)}</div></div>`;
+
+    $("#d-stats").textContent = stats;
+    $("#d-influx").textContent = influx;
+    $("#d-pagerduty").textContent = pd;
+
+    const l = last;
+    const banner = $("#viz-banner"); banner.className = "banner " + (l ? l.kind : "");
+    $("#viz-event-text").textContent = l ? describeEvent(l) : "Событий пока нет.";
+    $("#viz-event-time").textContent = l ? `t = ${fmt(l.at,3)} с` : "";
+    $("#viz-metrics").innerHTML = real
+      ? [metricCard("Сгенерировано", app.live?.summary.generated ?? "—"), metricCard("Отказов", app.live?.summary.rejected ?? "—"), metricCard("P отк", pct(app.live?.summary.p_reject ?? 0), (app.live?.summary.p_reject ?? 0) > 0.1 ? "danger" : "ok"), metricCard("В системе ≈", app.live?.in_system ?? "—"), metricCard("N требуемое", app.live?.precision?.n_required ?? "—")].join("")
+      : [metricCard("Модельное время", app.state?.configured ? `${fmt(app.state.now)} с` : "—"), metricCard("Сгенерировано", app.state?.generated ?? "—"), metricCard("Отказов", app.state?.rejected ?? "—"), metricCard("P отк", app.state ? pct(app.state.p_reject) : "—"), metricCard("Буфер", app.state?.configured ? `${app.state.buffer.length}/${app.state.buffer_capacity}` : "—")].join("");
+
+    activateFlows(l ? l.kind : null);
+  }
+
+  // ---------- Вкладка «Реальная работа» ----------
+  function renderLive() {
+    const s = app.live?.summary;
+    if (!s) { $("#live-metrics").innerHTML = ""; return; }
+    $("#live-metrics").innerHTML = [metricCard("Сгенерировано", s.generated), metricCard("Отказов", s.rejected), metricCard("P отк", pct(s.p_reject), s.p_reject > 0.1 ? "danger" : "ok"), metricCard("Время реализации", `${fmt(s.total_time)} с`), metricCard("N требуемое", app.live?.precision?.n_required ?? "—")].join("");
+    const alert = $("#live-alert");
+    if (s.generated > 20 && s.p_reject >= 0.9) { alert.classList.remove("hidden"); $("#live-alert-text").innerHTML = "Почти все заявки получают отказ: буфер не разбирается. Проверьте <code>GET :8001/workers</code> и логи ДВ/воркера."; }
+    else { alert.classList.add("hidden"); }
+
+    const lw = app.live?.workers;
+    $("#live-workers-count").textContent = lw?.available ? lw.workers.length : "недоступно";
+    $("#live-workers").innerHTML = (lw?.available && lw.workers.length) ? lw.workers.map((w) => `<tr><td>П${w.worker_id}</td><td>${w.status}</td><td>${w.priority}</td><td>${w.current_bid_id ?? "—"}</td><td>${w.started_at ? w.started_at.slice(11,19) : "—"}</td></tr>`).join("")
+      : `<tr><td colspan="5"><div class="empty">${lw?.available ? "нет зарегистрированных воркеров" : "ДВ недоступен (" + esc(lw?.error || "?") + ")"}</div></td></tr>`;
+
+    $("#live-generated").textContent = `n=${s.generated} · m=${s.rejected}`;
+    $("#live-summary-sources").innerHTML = s.sources.length ? s.sources.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.generated}</td><td>${x.rejected}</td><td>${pct(x.p_reject)}</td><td>${fmt(x.t_wait)}</td><td>${fmt(x.t_service)}</td><td>${fmt(x.t_total)}</td></tr>`).join("") : `<tr><td colspan="7"><div class="empty">Нет данных</div></td></tr>`;
+    $("#live-total").textContent = `T=${fmt(s.total_time)} с`;
+    $("#live-summary-workers").innerHTML = s.workers.length ? s.workers.map((w) => `<tr><td>П${w.worker_id}</td><td>${w.served}</td><td>${pct(w.utilization)}</td></tr>`).join("") : `<tr><td colspan="3"><div class="empty">Нет данных</div></td></tr>`;
+    renderCalendar("#live-events-body", "#live-events-count", app.liveEvents);
+  }
+
+  async function refreshLiveData() { await Promise.all([fetchLive(), fetchSummary()]); renderLive(); if (app.vizSource === "real") renderViz(); }
+  function setLiveAutoRefresh(on) { clearInterval(app.liveTimer); if (on) app.liveTimer = setInterval(() => { if (!$("#view-live").classList.contains("hidden") || app.vizSource === "real") refreshLiveData().catch(() => {}); }, 3000); }
+
+  function bind() {
+    document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      const v = tab.dataset.view;
+      $("#view-viz").classList.toggle("hidden", v !== "viz");
+      $("#view-modes").classList.toggle("hidden", v !== "modes");
+      $("#view-live").classList.toggle("hidden", v !== "live");
+      if (v === "viz") { renderViz(); if (app.vizSource === "real") refreshLiveData().catch(() => {}); }
+      if (v === "live") refreshLiveData().catch((e) => toast(e.message, true));
+    }));
+    document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active"); app.vizSource = b.dataset.viz;
+      if (app.vizSource === "real") refreshLiveData().then(renderViz).catch((e) => toast(e.message, true)); else renderViz();
+    }));
+    $("#viz-refresh").addEventListener("click", () => { if (app.vizSource === "real") refreshLiveData().catch((e) => toast(e.message, true)); else { refreshState().then(renderViz).catch(() => {}); } });
+
+    $("#add-source").addEventListener("click", () => { const i = app.config.sources.length + 1; app.config.sources.push({ name: `agent-${i}`, source_type: "test", interval_min: 1, interval_max: 4 }); renderConfigForm(); });
+    $("#add-worker").addEventListener("click", () => { const id = Math.max(0, ...app.config.workers.map((w) => w.worker_id)) + 1; app.config.workers.push({ worker_id: id, priority: id, mean_service_time: 1.8 }); renderConfigForm(); });
+    $("#sources-form").addEventListener("click", (e) => { const i = e.target.dataset.delSource; if (i !== undefined) { app.config.sources.splice(Number(i), 1); renderConfigForm(); } });
+    $("#workers-form").addEventListener("click", (e) => { const i = e.target.dataset.delWorker; if (i !== undefined) { app.config.workers.splice(Number(i), 1); renderConfigForm(); } });
     $("#apply-config").addEventListener("click", () => configure().catch((e) => toast(e.message, true)));
     $("#reset-sim").addEventListener("click", () => resetSim().catch((e) => toast(e.message, true)));
     $("#step-one").addEventListener("click", () => stepOnce().catch((e) => toast(e.message, true)));
     $("#step-n").addEventListener("click", () => stepMany().catch((e) => toast(e.message, true)));
     $("#run-auto").addEventListener("click", () => runAuto().catch((e) => toast(e.message, true)));
     $("#run-precision").addEventListener("click", () => runPrecision().catch((e) => toast(e.message, true)));
-
-    $("#events-body").addEventListener("click", (e) => {
-      const tr = e.target.closest("tr[data-bid]");
-      if (!tr) return;
-      app.selectedBid = Number(tr.dataset.bid);
-      renderEvents();
-      renderPath();
-    });
-
-    $("#live-refresh").addEventListener("click", refreshLive);
-    $("#live-reset").addEventListener("click", async () => {
-      try { await api("/reset", "POST"); await refreshLive(); toast("Статистика сброшена"); }
-      catch (e) { toast(e.message, true); }
-    });
+    $("#events-body").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-bid]"); if (!tr) return; app.selectedBid = Number(tr.dataset.bid); renderCalendar("#events-body", "#events-count", app.events); renderPath(); });
+    $("#live-refresh").addEventListener("click", () => refreshLiveData().catch((e) => toast(e.message, true)));
+    $("#live-reset").addEventListener("click", async () => { try { await api("/reset", "POST"); await refreshLiveData(); toast("Статистика сброшена"); } catch (e) { toast(e.message, true); } });
     $("#live-autorefresh").addEventListener("change", (e) => setLiveAutoRefresh(e.target.checked));
   }
 
   async function boot() {
     bind();
-    try {
-      const saved = localStorage.getItem("smo-config");
-      if (saved) app.config = JSON.parse(saved);
-    } catch (_) { /* ignore broken storage */ }
+    try { const saved = localStorage.getItem("smo-config"); if (saved) app.config = JSON.parse(saved); } catch (_) {}
     renderConfigForm();
     try {
       await refreshState();
-      if (!app.state.configured) {
-        await configure(true);
-      } else {
-        await fetchEvents();
-        await fetchSummary();
-      }
-      render();
-    } catch (e) {
-      toast(`Ошибка инициализации: ${e.message}`, true);
-    }
+      if (!app.state.configured) await configure(true);
+      else { await fetchEvents(); await fetchSummary(); }
+      renderModes(); renderViz();
+    } catch (e) { toast(`Ошибка инициализации: ${e.message}`, true); }
   }
-
   boot();
 })();
 </script>

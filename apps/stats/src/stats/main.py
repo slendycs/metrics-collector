@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from stats.config import create_collector, create_simulation
 from stats.routes import (
     ingest_router,
+    live_router,
     reports_router,
     service_router,
     simulation_router,
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(ingest_router)
+app.include_router(live_router)
 app.include_router(reports_router)
 app.include_router(simulation_router)
 app.include_router(service_router)

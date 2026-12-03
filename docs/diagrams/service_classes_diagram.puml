@@ -388,6 +388,7 @@ package "StatisticsService" {
     +precision_confidence: float
     +precision_delta: float
     +default_buffer_capacity: int
+    +dispatcher_url: str
   }
   class StatsApp <<FastAPI>> {
     +intake_take(put: PutResultDTO): None
@@ -403,6 +404,8 @@ package "StatisticsService" {
     +run(request: SimulationRunRequest): SimulationRunResponse
     +state(): SimulationState
     +reset_simulation(): None
+    +live_workers(): LiveWorkersResponse
+    +live_state(): LiveStateResponse
     +ui(): HTMLResponse
     +health(): int
   }
@@ -505,6 +508,9 @@ package "StatisticsService" {
   class WorkerState <<BaseModel>> { +worker_id: int\n+priority: int\n+busy: bool\n+current_bid_id: Optional<int>\n+source_name: Optional<str>\n+source_type: Optional<ServerTypes>\n+time_in: Optional<float> }
   class SimulationRunResponse <<BaseModel>> { +summary: SummaryResponse\n+iterations: list<SimulationIteration> }
   class SimulationIteration <<BaseModel>> { +n: int\n+p: float\n+n_next: Optional<int> }
+  class LiveWorkerState <<BaseModel>> { +worker_id: int\n+url: str\n+priority: int\n+status: str\n+current_bid_id: Optional<int>\n+started_at: Optional<str> }
+  class LiveWorkersResponse <<BaseModel>> { +available: bool\n+workers: list<LiveWorkerState>\n+error: Optional<str> }
+  class LiveStateResponse <<BaseModel>> { +summary: SummaryResponse\n+workers: LiveWorkersResponse\n+buffer_capacity: int\n+in_system: int\n+precision: PrecisionResponse }
   StatsSettings ..> PrecisionChecker
   StatsSettings ..> Simulation
   StatsApp ..> StatsCollector : Depends(get_collector)
@@ -532,6 +538,13 @@ package "StatisticsService" {
   SimulationRunResponse o-- SimulationIteration
   SimulationStepResponse o-- SimulationState
   SimulationStepResponse o-- TimelineEvent
+  StatsApp ..> LiveWorkersResponse : GET /live/workers
+  StatsApp ..> LiveStateResponse : GET /live/state
+  LiveWorkersResponse o-- LiveWorkerState
+  LiveStateResponse o-- SummaryResponse
+  LiveStateResponse o-- LiveWorkersResponse
+  LiveStateResponse o-- PrecisionResponse
+  StatsApp ..> DispatcherApp : GET /workers (диагностика)
   SimulationStepsResponse o-- SimulationState
   SimulationStepsResponse o-- TimelineEvent
   SimulationState o-- BufferSlotState

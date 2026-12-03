@@ -202,6 +202,35 @@ class SimulationIteration(BaseModel):
     n_next: Optional[int]
 
 
+class LiveWorkerState(BaseModel):
+    """Состояние воркера в реальном прогоне (диагностика ДВ)"""
+
+    worker_id: int
+    url: str = ''
+    priority: int = 1
+    status: str
+    current_bid_id: Optional[int] = None
+    started_at: Optional[str] = None
+
+
+class LiveWorkersResponse(BaseModel):
+    """Ответ диагностики воркеров из ДВ"""
+
+    available: bool
+    workers: list[LiveWorkerState] = []
+    error: Optional[str] = None
+
+
+class LiveStateResponse(BaseModel):
+    """Снимок реального прогона для визуализации"""
+
+    summary: SummaryResponse
+    workers: LiveWorkersResponse
+    buffer_capacity: int
+    in_system: int
+    precision: PrecisionResponse
+
+
 class SimulationRunResponse(BaseModel):
     """Результат автоматического прогона"""
 

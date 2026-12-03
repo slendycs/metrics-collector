@@ -6,6 +6,10 @@ from models import ServerTypes
 from stats.models import (
     BufferSlotState,
     EventKind,
+    LiveStateResponse,
+    LiveWorkersResponse,
+    LiveWorkerState,
+    PrecisionResponse,
     RejectPayload,
     SimulationConfig,
     SimulationRunRequest,
@@ -13,6 +17,7 @@ from stats.models import (
     SimulationState,
     SimulationStepsRequest,
     SimulationWorkerConfig,
+    SummaryResponse,
     TaskStatusPayload,
 )
 
@@ -335,3 +340,67 @@ class TestStatsModels:
         with allure.step(f"Попытаться создать запрос с count={count}"):
             with pytest.raises(ValidationError):
                 SimulationStepsRequest(count=count)
+
+    @pytest.mark.unit
+    @allure.title("LiveWorkerState заполняет поля по умолчанию [UNIT]")
+    def test_live_worker_state_defaults(self):
+        with allure.step("Создать состояние воркера с обязательными полями"):
+            worker = LiveWorkerState(worker_id=5, status="idle")
+
+        with allure.step("Проверить значения по умолчанию"):
+            assert worker.worker_id == 5
+            assert worker.status == "idle"
+            assert worker.url == ""
+            assert worker.priority == 1
+            assert worker.current_bid_id is None
+            assert worker.started_at is None
+
+    @pytest.mark.unit
+    @allure.title("LiveWorkersResponse по умолчанию пуст и без ошибки [UNIT]")
+    def test_live_workers_response_defaults(self):
+        with allure.step("Создать ответ диагностики с available=False"):
+            response = LiveWorkersResponse(available=False)
+
+        with allure.step("Проверить значения по умолчанию"):
+            assert response.available is False
+            assert response.workers == []
+            assert response.error is None
+
+    @pytest.mark.unit
+    @allure.title("LiveStateResponse собирается из сводки, воркеров и точности [UNIT]")
+    def test_live_state_response_aggregates(self):
+        with allure.step("Подготовить сводку, воркеров и оценку точности"):
+            summary = SummaryResponse(
+                total_time=1.0,
+                generated=2,
+                rejected=0,
+                p_reject=0.0,
+                sources=[],
+                workers=[],
+            )
+            workers = LiveWorkersResponse(available=False, error="нет ДВ")
+            precision = PrecisionResponse(
+                n_current=2,
+                p_current=0.0,
+                n_required=None,
+                confidence=1.643,
+                delta=0.1,
+            )
+
+        with allure.step("Собрать снимок реального прогона"):
+            state = LiveStateResponse(
+                summary=summary,
+                workers=workers,
+                buffer_capacity=15,
+                in_system=2,
+                precision=precision,
+            )
+
+        with allure.step("Проверить вложенные модели и поля"):
+            assert state.summary.generated == 2
+            assert state.workers.available is False
+            assert state.workers.error == "нет ДВ"
+            assert state.buffer_capacity == 15
+            assert state.in_system == 2
+            assert state.precision.n_current == 2
+            assert state.precision.confidence == pytest.approx(1.643)

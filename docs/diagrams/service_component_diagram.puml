@@ -27,9 +27,9 @@ interface "POST /process" as IProc
 
 component "Сервис статистики (ОР1, ОД3)\napps/stats: StatsCollector + Simulation" as ST
 interface "POST /intake/take\nPOST /webhooks/reject\nPOST /task-status" as IStat
-interface "GET /summary\nGET /precision\nGET /timeline\nPOST /reset" as IRep
+interface "GET /summary\nGET /precision\nGET /timeline\nPOST /reset\nGET /live/state" as IRep
 interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/steps\nPOST /simulation/run\nGET /simulation/state" as ISim
-component "Веб-интерфейс (СМО UI)\nstatic/index.html: настройка, режимы,\nвизуализация пути заявки" as UI
+component "Веб-интерфейс (СМО UI)\nstatic/index.html: Визуализация,\nПошаговый + автоматический,\nРеальная работа" as UI
 interface "GET /\nGET /ui" as IUI
 
 database "InfluxDB\nline protocol / HTTP API v2" as TSDB
@@ -77,6 +77,7 @@ DV -( IStat
 IStat - ST
 ST - IRep
 OP -( IRep
+ST ..> DV : GET /workers (диагностика)
 ST - ISim
 OP -( ISim
 ST - IUI

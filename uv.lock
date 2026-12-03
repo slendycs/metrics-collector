@@ -729,6 +729,7 @@ version = "0.1.0"
 source = { editable = "apps/stats" }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "models" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -738,6 +739,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.162.4" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "models", editable = "libs/models" },
     { name = "pydantic", specifier = ">=2.14.3" },
     { name = "pydantic-settings", specifier = ">=2.16.2" },

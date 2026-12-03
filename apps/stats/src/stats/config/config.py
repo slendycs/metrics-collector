@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     precision_confidence: float = Field(default=1.643, gt=0.0)
     precision_delta: float = Field(default=0.1, gt=0.0, lt=1.0)
     default_buffer_capacity: int = Field(default=15, ge=1)
+    dispatcher_url: str = ''
 
 
 settings = Settings()  # type: ignore

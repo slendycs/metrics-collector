@@ -18,8 +18,11 @@ class TestServiceUiRoutes:
         with allure.step("Проверить маркеры веб-интерфейса"):
             body = response.text
             assert "СМО" in body
-            assert 'id="view-model"' in body
-            assert "simulation/configure" in body
+            assert 'id="view-viz"' in body
+            assert 'id="view-modes"' in body
+            assert 'id="view-live"' in body
+            assert 'id="n-buffer"' in body
+            assert "d-arrow" in body
 
     @pytest.mark.integration
     @pytest.mark.asyncio
