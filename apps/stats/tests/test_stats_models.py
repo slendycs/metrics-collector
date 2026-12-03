@@ -4,11 +4,14 @@ from pydantic import ValidationError
 
 from models import ServerTypes
 from stats.models import (
+    BufferSlotState,
     EventKind,
     RejectPayload,
     SimulationConfig,
     SimulationRunRequest,
     SimulationSourceConfig,
+    SimulationState,
+    SimulationStepsRequest,
     SimulationWorkerConfig,
     TaskStatusPayload,
 )
@@ -266,3 +269,69 @@ class TestStatsModels:
             assert payload.bid.id == 42
             assert payload.bid.source_name == "agent-1"
             assert payload.bid.source_type is ServerTypes.TEST
+
+    @pytest.mark.unit
+    @allure.title("BufferSlotState по умолчанию имеет пустые поля заявки [UNIT]")
+    def test_buffer_slot_state_defaults(self):
+        with allure.step("Создать состояние слота только с номером"):
+            slot = BufferSlotState(slot=2)
+
+        with allure.step("Проверить значения по умолчанию"):
+            assert slot.slot == 2
+            assert slot.bid_id is None
+            assert slot.source_name is None
+            assert slot.source_type is None
+            assert slot.time_in is None
+
+    @pytest.mark.unit
+    @allure.title("SimulationState конструируется без слотов буфера и последнего события [UNIT]")
+    def test_simulation_state_new_field_defaults(self):
+        with allure.step("Создать состояние без новых полей"):
+            state = SimulationState(
+                configured=False,
+                finished=True,
+                now=0.0,
+                generated=0,
+                rejected=0,
+                p_reject=0.0,
+                buffer_capacity=0,
+                buffer=[],
+                workers=[],
+                source_generated={},
+                source_rejected={},
+            )
+
+        with allure.step("Проверить дефолты новых полей"):
+            assert state.buffer_slots == []
+            assert state.last_event is None
+
+    @pytest.mark.unit
+    @allure.title("SimulationStepsRequest принимает count={count} в границах 1..100000 [UNIT]")
+    @pytest.mark.parametrize(
+        "count",
+        [
+            pytest.param(1, id="min"),
+            pytest.param(100000, id="max"),
+        ],
+    )
+    def test_steps_request_accepts_bounds(self, count):
+        with allure.step(f"Создать запрос с count={count}"):
+            request = SimulationStepsRequest(count=count)
+
+        with allure.step("Проверить значение count"):
+            assert request.count == count
+
+    @pytest.mark.unit
+    @allure.title("SimulationStepsRequest отклоняет count={count} вне 1..100000 [UNIT]")
+    @pytest.mark.parametrize(
+        "count",
+        [
+            pytest.param(0, id="zero"),
+            pytest.param(-1, id="negative"),
+            pytest.param(100001, id="too-big"),
+        ],
+    )
+    def test_steps_request_rejects_out_of_bounds(self, count):
+        with allure.step(f"Попытаться создать запрос с count={count}"):
+            with pytest.raises(ValidationError):
+                SimulationStepsRequest(count=count)

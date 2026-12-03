@@ -28,7 +28,9 @@ interface "POST /process" as IProc
 component "Сервис статистики (ОР1, ОД3)\napps/stats: StatsCollector + Simulation" as ST
 interface "POST /intake/take\nPOST /webhooks/reject\nPOST /task-status" as IStat
 interface "GET /summary\nGET /precision\nGET /timeline\nPOST /reset" as IRep
-interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/run\nGET /simulation/state" as ISim
+interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/steps\nPOST /simulation/run\nGET /simulation/state" as ISim
+component "Веб-интерфейс (СМО UI)\nstatic/index.html: настройка, режимы,\nвизуализация пути заявки" as UI
+interface "GET /\nGET /ui" as IUI
 
 database "InfluxDB\nline protocol / HTTP API v2" as TSDB
 cloud "PagerDuty\nEvents API v2" as PD
@@ -77,6 +79,11 @@ ST - IRep
 OP -( IRep
 ST - ISim
 OP -( ISim
+ST - IUI
+UI -( IUI
+UI ..> IRep : читает отчёты
+UI ..> ISim : управляет моделью
+OP -( UI
 
 note bottom of BUF
   Буфер подключается через DI:

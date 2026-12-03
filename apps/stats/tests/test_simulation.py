@@ -334,3 +334,110 @@ class TestSimulation:
             ]
             assert first.generated == second.generated
             assert first.rejected == second.rejected
+
+    @pytest.mark.unit
+    @allure.title("state без конфигурации отдаёт пустые слоты и last_event=None [UNIT]")
+    def test_state_without_config_empty_slots(self, simulation: Simulation):
+        with allure.step("Получить состояние симуляции без конфигурации"):
+            state = simulation.state()
+
+        with allure.step("Проверить пустые слоты и отсутствие события"):
+            assert state.buffer_slots == []
+            assert state.last_event is None
+
+    @pytest.mark.unit
+    @allure.title("state описывает все слоты буфера 0..capacity-1 [UNIT]")
+    def test_state_buffer_slots_cover_capacity(self):
+        with allure.step("Настроить модель с буфером 3"):
+            simulation, _ = _make_sim(capacity=3)
+
+        with allure.step("Проверить список слотов"):
+            state = simulation.state()
+            assert [slot.slot for slot in state.buffer_slots] == [0, 1, 2]
+            assert all(slot.bid_id is None for slot in state.buffer_slots)
+
+    @pytest.mark.unit
+    @allure.title("Занятый слот буфера содержит id и источник заявки [UNIT]")
+    def test_state_occupied_slot_has_bid_and_source(self):
+        with allure.step("Настроить модель и поставить заявку в буфер"):
+            collector = StatsCollector()
+            simulation = Simulation(config=None, collector=collector)
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                simulation.configure(_make_config(capacity=3))
+                simulation.step()
+                response = simulation.step()
+
+        with allure.step("Проверить содержимое занятого слота 0"):
+            slot = response.state.buffer_slots[0]
+            assert slot.bid_id == 2
+            assert slot.source_name == "src"
+            assert slot.source_type is ServerTypes.TEST
+            assert slot.time_in == pytest.approx(2.0)
+            assert response.state.buffer == [0]
+
+    @pytest.mark.unit
+    @allure.title("state прибора отражает текущую заявку при занятости [UNIT]")
+    def test_state_worker_reflects_current_bid(self):
+        with allure.step("Настроить модель и выполнить одно поступление"):
+            collector = StatsCollector()
+            simulation = Simulation(config=None, collector=collector)
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=5.0
+            ):
+                simulation.configure(_make_config(capacity=2))
+                response = simulation.step()
+
+        with allure.step("Проверить текущую заявку прибора"):
+            worker = response.state.workers[0]
+            assert worker.busy is True
+            assert worker.current_bid_id == 1
+            assert worker.source_name == "src"
+            assert worker.source_type is ServerTypes.TEST
+            assert worker.time_in == pytest.approx(1.0)
+
+    @pytest.mark.unit
+    @allure.title("state.last_event пуст после configure и заполнен после шага [UNIT]")
+    def test_state_last_event_tracks_steps(self):
+        with allure.step("Настроить модель и проверить пустое последнее событие"):
+            simulation, _ = _make_sim(capacity=2)
+            assert simulation.state().last_event is None
+
+        with allure.step("Выполнить шаг и проверить последнее событие"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=5.0
+            ):
+                response = simulation.step()
+            last_event = response.state.last_event
+            assert last_event is not None
+            assert last_event.kind is EventKind.TAKEN
+            assert last_event.bid_id == 1
+
+    @pytest.mark.unit
+    @allure.title("state.buffer согласован со списком занятых слотов [UNIT]")
+    def test_state_buffer_matches_slots(self):
+        with allure.step("Настроить модель и заполнить буфер"):
+            simulation, _ = _make_sim(capacity=3)
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                for _ in range(3):
+                    response = simulation.step()
+
+        with allure.step("Сравнить buffer с занятыми слотами"):
+            state = response.state
+            occupied = [
+                slot.slot
+                for slot in state.buffer_slots
+                if slot.bid_id is not None
+            ]
+            assert state.buffer == occupied

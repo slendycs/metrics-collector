@@ -8,6 +8,8 @@ from stats.models import (
     SimulationRunResponse,
     SimulationState,
     SimulationStepResponse,
+    SimulationStepsRequest,
+    SimulationStepsResponse,
 )
 from stats.simulation import Simulation
 
@@ -40,6 +42,32 @@ async def step(
     if not simulation.configured:
         raise HTTPException(409, 'Simulation is not configured')
     return simulation.step()
+
+
+@simulation_router.post(
+    '/simulation/steps',
+    response_model=SimulationStepsResponse,
+    status_code=200,
+)
+async def steps(
+    request: SimulationStepsRequest,
+    simulation: Simulation = Depends(get_simulation),
+    collector: StatsCollector = Depends(get_collector),
+) -> SimulationStepsResponse:
+    """Ручной режим: несколько особых событий за один запрос"""
+    if not simulation.configured:
+        raise HTTPException(409, 'Simulation is not configured')
+
+    before = len(collector.timeline())
+    for _ in range(request.count):
+        if simulation.state().finished:
+            break
+        simulation.step()
+
+    return SimulationStepsResponse(
+        events=collector.timeline()[before:],
+        state=simulation.state(),
+    )
 
 
 @simulation_router.post(

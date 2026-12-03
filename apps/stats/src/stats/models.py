@@ -141,6 +141,19 @@ class WorkerState(BaseModel):
     priority: int
     busy: bool
     current_bid_id: Optional[int] = None
+    source_name: Optional[str] = None
+    source_type: Optional[ServerTypes] = None
+    time_in: Optional[float] = None
+
+
+class BufferSlotState(BaseModel):
+    """Состояние одного слота буфера для визуализации"""
+
+    slot: int
+    bid_id: Optional[int] = None
+    source_name: Optional[str] = None
+    source_type: Optional[ServerTypes] = None
+    time_in: Optional[float] = None
 
 
 class SimulationState(BaseModel):
@@ -154,15 +167,30 @@ class SimulationState(BaseModel):
     p_reject: float
     buffer_capacity: int
     buffer: list[int]
+    buffer_slots: list[BufferSlotState] = []
     workers: list[WorkerState]
     source_generated: dict[str, int]
     source_rejected: dict[str, int]
+    last_event: Optional[TimelineEvent] = None
 
 
 class SimulationStepResponse(BaseModel):
     """Результат одного шага модели"""
 
     event: Optional[TimelineEvent]
+    state: SimulationState
+
+
+class SimulationStepsRequest(BaseModel):
+    """Запрос нескольких шагов модели"""
+
+    count: int = Field(ge=1, le=100000)
+
+
+class SimulationStepsResponse(BaseModel):
+    """Результат нескольких шагов модели"""
+
+    events: list[TimelineEvent]
     state: SimulationState
 
 

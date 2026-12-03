@@ -191,4 +191,20 @@ else Автоматический режим (ОР1: сводная таблиц
   end
   ST --> OP : SimulationRunResponse(summary, iterations)
 end
+
+== Веб-интерфейс (СМО UI) ==
+OP -> ST : GET / (или /ui)
+ST --> OP : HTML: форма параметров, пайплайн, календарь, путь заявки
+OP -> ST : POST /simulation/configure(sources, workers, buffer_capacity)
+ST --> OP : SimulationState (buffer_slots, workers, last_event)
+alt пошаговый режим
+  OP -> ST : POST /simulation/step или /simulation/steps(count)
+  ST --> OP : события + SimulationState
+else автоматический режим
+  OP -> ST : POST /simulation/run(max_bids | until_precision)
+  ST --> OP : SummaryResponse (+ iterations)
+end
+OP -> ST : GET /summary, /precision, /timeline
+ST --> OP : таблицы ОР1, точность, календарь событий
+note over OP : визуализация: источник → буфер (слот) → прибор → готово,\nподсветка события и путь выбранной заявки
 @enduml

@@ -7,6 +7,7 @@ from models import ServerTypes
 
 from stats.collector import StatsCollector
 from stats.models import (
+    BufferSlotState,
     SimulationConfig,
     SimulationIteration,
     SimulationState,
@@ -167,6 +168,21 @@ class Simulation:
         """Снимок состояния системы для пошагового режима"""
         total = self._collector.generated
         rejected = self._collector.rejected
+        capacity = self._config.buffer_capacity if self._config else 0
+
+        buffer_slots = []
+        for slot in range(capacity):
+            bid = self._buffer.get(slot)
+            buffer_slots.append(
+                BufferSlotState(
+                    slot=slot,
+                    bid_id=bid.bid_id if bid else None,
+                    source_name=bid.source_name if bid else None,
+                    source_type=bid.source_type if bid else None,
+                    time_in=bid.time_in if bid else None,
+                )
+            )
+
         return SimulationState(
             configured=self.configured,
             finished=self._finished,
@@ -174,8 +190,9 @@ class Simulation:
             generated=total,
             rejected=rejected,
             p_reject=rejected / total if total else 0.0,
-            buffer_capacity=self._config.buffer_capacity if self._config else 0,
+            buffer_capacity=capacity,
             buffer=sorted(self._buffer.keys()),
+            buffer_slots=buffer_slots,
             workers=[
                 WorkerState(
                     worker_id=worker.worker_id,
@@ -184,11 +201,21 @@ class Simulation:
                     current_bid_id=(
                         worker.current.bid_id if worker.current else None
                     ),
+                    source_name=(
+                        worker.current.source_name if worker.current else None
+                    ),
+                    source_type=(
+                        worker.current.source_type if worker.current else None
+                    ),
+                    time_in=(
+                        worker.current.time_in if worker.current else None
+                    ),
                 )
                 for worker in self._workers
             ],
             source_generated=self._collector.generated_by_source(),
             source_rejected=self._collector.rejected_by_source(),
+            last_event=self._last_event,
         )
 
     # --- внутреннее ---

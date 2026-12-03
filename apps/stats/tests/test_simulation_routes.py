@@ -169,3 +169,116 @@ class TestSimulationRoutes:
             state = (await client.get("/simulation/state")).json()
             assert state["generated"] == 0
             assert state["buffer"] == []
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/steps без конфигурации отдаёт 409 [INTEGRATION]")
+    async def test_steps_without_config_returns_409(self, client):
+        with allure.step("Отправить POST /simulation/steps на свежем приложении"):
+            response = await client.post(
+                "/simulation/steps", json={"count": 1}
+            )
+
+        with allure.step("Проверить код 409"):
+            assert response.status_code == 409
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/steps выполняет один шаг и возвращает состояние [INTEGRATION]")
+    async def test_steps_single_step(self, client, simulation_config):
+        with allure.step("Настроить модель"):
+            await client.post(
+                "/simulation/configure",
+                json=simulation_config.model_dump(mode="json"),
+            )
+
+        with allure.step("Выполнить один шаг под фиксированными задержками"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=5.0
+            ):
+                response = await client.post(
+                    "/simulation/steps", json={"count": 1}
+                )
+
+        with allure.step("Проверить события и состояние"):
+            assert response.status_code == 200
+            body = response.json()
+            assert len(body["events"]) >= 1
+            assert body["state"]["generated"] == 1
+            assert body["state"]["last_event"] is not None
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/steps выполняет несколько шагов за запрос [INTEGRATION]")
+    async def test_steps_multiple_steps(self, client, simulation_config):
+        with allure.step("Настроить модель"):
+            await client.post(
+                "/simulation/configure",
+                json=simulation_config.model_dump(mode="json"),
+            )
+
+        with allure.step("Выполнить пять шагов с медленным обслуживанием"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                response = await client.post(
+                    "/simulation/steps", json={"count": 5}
+                )
+
+        with allure.step("Проверить, что события покрывают все шаги"):
+            assert response.status_code == 200
+            body = response.json()
+            assert len(body["events"]) >= 5
+            assert body["state"]["generated"] == 5
+            assert body["state"]["buffer_slots"]
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/steps прекращает шаги после завершения модели [INTEGRATION]")
+    async def test_steps_stops_when_finished(self, client, simulation_config):
+        with allure.step("Настроить модель и завершить прогон"):
+            await client.post(
+                "/simulation/configure",
+                json=simulation_config.model_dump(mode="json"),
+            )
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=0.5
+            ):
+                await client.post("/simulation/run", json={"max_bids": 2})
+
+        with allure.step("Запросить заведомо больше шагов, чем осталось"):
+            response = await client.post(
+                "/simulation/steps", json={"count": 100}
+            )
+
+        with allure.step("Проверить отсутствие новых событий и finished"):
+            assert response.status_code == 200
+            body = response.json()
+            assert body["events"] == []
+            assert body["state"]["finished"] is True
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/steps отклоняет count={count} вне 1..100000 [INTEGRATION]")
+    @pytest.mark.parametrize(
+        "count",
+        [
+            pytest.param(0, id="zero"),
+            pytest.param(-1, id="negative"),
+            pytest.param(100001, id="too-big"),
+        ],
+    )
+    async def test_steps_rejects_invalid_count(self, client, count):
+        with allure.step(f"Отправить POST /simulation/steps с count={count}"):
+            response = await client.post(
+                "/simulation/steps", json={"count": count}
+            )
+
+        with allure.step("Проверить код 422"):
+            assert response.status_code == 422

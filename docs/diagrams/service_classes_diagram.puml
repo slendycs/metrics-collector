@@ -392,9 +392,11 @@ package "StatisticsService" {
     +reset(): None
     +configure(config: SimulationConfig): SimulationState
     +step(): SimulationStepResponse
+    +steps(request: SimulationStepsRequest): SimulationStepsResponse
     +run(request: SimulationRunRequest): SimulationRunResponse
     +state(): SimulationState
     +reset_simulation(): None
+    +ui(): HTMLResponse
     +health(): int
   }
   class StatsCollector {
@@ -488,8 +490,12 @@ package "StatisticsService" {
   class WorkerSummary <<BaseModel>> { +worker_id: int\n+served: int\n+busy_time: float\n+utilization: float }
   class SummaryResponse <<BaseModel>> { +total_time: float\n+generated: int\n+rejected: int\n+p_reject: float\n+sources: list<SourceSummary>\n+workers: list<WorkerSummary> }
   class PrecisionResponse <<BaseModel>> { +n_current: int\n+p_current: float\n+n_required: Optional<int>\n+confidence: float\n+delta: float }
-  class SimulationState <<BaseModel>> { +configured: bool\n+finished: bool\n+now: float\n+generated: int\n+rejected: int\n+p_reject: float\n+buffer_capacity: int\n+buffer: list<int>\n+workers: list<WorkerState> }
+  class SimulationState <<BaseModel>> { +configured: bool\n+finished: bool\n+now: float\n+generated: int\n+rejected: int\n+p_reject: float\n+buffer_capacity: int\n+buffer: list<int>\n+buffer_slots: list<BufferSlotState>\n+workers: list<WorkerState>\n+source_generated: dict<str,int>\n+source_rejected: dict<str,int>\n+last_event: Optional<TimelineEvent> }
   class SimulationStepResponse <<BaseModel>> { +event: Optional<TimelineEvent>\n+state: SimulationState }
+  class SimulationStepsRequest <<BaseModel>> { +count: int }
+  class SimulationStepsResponse <<BaseModel>> { +events: list<TimelineEvent>\n+state: SimulationState }
+  class BufferSlotState <<BaseModel>> { +slot: int\n+bid_id: Optional<int>\n+source_name: Optional<str>\n+source_type: Optional<ServerTypes>\n+time_in: Optional<float> }
+  class WorkerState <<BaseModel>> { +worker_id: int\n+priority: int\n+busy: bool\n+current_bid_id: Optional<int>\n+source_name: Optional<str>\n+source_type: Optional<ServerTypes>\n+time_in: Optional<float> }
   class SimulationRunResponse <<BaseModel>> { +summary: SummaryResponse\n+iterations: list<SimulationIteration> }
   class SimulationIteration <<BaseModel>> { +n: int\n+p: float\n+n_next: Optional<int> }
   StatsSettings ..> PrecisionChecker
@@ -519,6 +525,11 @@ package "StatisticsService" {
   SimulationRunResponse o-- SimulationIteration
   SimulationStepResponse o-- SimulationState
   SimulationStepResponse o-- TimelineEvent
+  SimulationStepsResponse o-- SimulationState
+  SimulationStepsResponse o-- TimelineEvent
+  SimulationState o-- BufferSlotState
+  SimulationState o-- WorkerState
+  SimulationState o-- TimelineEvent : last_event
   ReceptionStatsClient ..> StatsApp : POST /intake/take
   DispatcherStatsClient ..> StatsApp : POST /task-status, /webhooks/reject
 }

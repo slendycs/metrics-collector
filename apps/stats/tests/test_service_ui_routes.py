@@ -1,0 +1,35 @@
+import allure
+import pytest
+
+
+class TestServiceUiRoutes:
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("path", ["/", "/ui"])
+    @allure.title("GET {path} отдаёт HTML-интерфейс сервиса [INTEGRATION]")
+    async def test_ui_route_returns_html(self, client, path):
+        with allure.step(f"Запросить GET {path} через ASGI"):
+            response = await client.get(path)
+
+        with allure.step("Проверить код ответа и тип содержимого"):
+            assert response.status_code == 200
+            assert response.headers["content-type"].startswith("text/html")
+
+        with allure.step("Проверить маркеры веб-интерфейса"):
+            body = response.text
+            assert "СМО" in body
+            assert 'id="view-model"' in body
+            assert "simulation/configure" in body
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("GET / и GET /ui отдают один и тот же интерфейс [INTEGRATION]")
+    async def test_ui_routes_return_same_content(self, client):
+        with allure.step("Запросить оба адреса интерфейса"):
+            root = await client.get("/")
+            ui = await client.get("/ui")
+
+        with allure.step("Проверить совпадение содержимого"):
+            assert root.status_code == 200
+            assert ui.status_code == 200
+            assert root.text == ui.text
