@@ -107,8 +107,8 @@ for n_src, n_wrk, cap, mean, bids in CONFIGS:
         'ok': summary.p_reject <= 0.10 and kmin >= 0.90,
     })
 
-header = ('$N_{ист}$ & $N_{пр}$ & $B$ & $t_{обсл}$ & $\\lambda$ & $\\mu$ & $\\rho$'
-          ' & $P_{отк}$ & $T_{преб}^{max}$ & $K_{исп}^{min}$ & Стоимость, руб. & Решение \\\\')
+header = ('$N_{\\text{ист}}$ & $N_{\\text{пр}}$ & $B$ & $t_{\\text{обсл}}$ & $\\lambda$ & $\\mu$ & $\\rho$'
+          ' & $P_{\\text{отк}}$ & $T_{\\text{преб}}^{max}$ & $K_{\\text{исп}}^{min}$ & Стоимость, руб. & Решение \\\\')
 lines = [
     '\\begin{longtable}{rrrrrrrrrrrc}',
     '\\caption{Сравнительная таблица конфигураций системы}\\label{tab:configs}\\\\',
@@ -136,7 +136,7 @@ src_lines = [
     '\\begin{table}[H]', '\\centering',
     '\\caption{Характеристики источников (оптимальная конфигурация)}\\label{tab:opt-sources}',
     '\\begin{tabular}{lrrrrrrr}', '\\toprule',
-    'Источник & $n$ & $m$ & $P_{отк}$ & $T_{ож}$ & $T_{обсл}$ & $D_{ож}$ & $D_{обсл}$ \\\\',
+    'Источник & $n$ & $m$ & $P_{\\text{отк}}$ & $T_{\\text{ож}}$ & $T_{\\text{обсл}}$ & $D_{\\text{ож}}$ & $D_{\\text{обсл}}$ \\\\',
     '\\midrule',
 ]
 for s in opt_summary.sources:
@@ -156,7 +156,7 @@ wrk_lines = [
     '\\begin{table}[H]', '\\centering',
     '\\caption{Характеристики приборов (оптимальная конфигурация)}\\label{tab:opt-workers}',
     '\\begin{tabular}{lrr}', '\\toprule',
-    'Прибор & Обслужено & $K_{исп}$ \\\\', '\\midrule',
+    'Прибор & Обслужено & $K_{\\text{исп}}$ \\\\', '\\midrule',
 ]
 for w in opt_summary.workers:
     wrk_lines.append(f"П{w.worker_id} & {w.served} & {fmt(w.utilization, 4)} \\\\")
