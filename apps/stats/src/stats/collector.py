@@ -92,6 +92,66 @@ class StatsCollector:
             )
         )
 
+    def record_event(
+        self,
+        kind: EventKind,
+        bid_id: int,
+        source_name: str,
+        source_type: ServerTypes,
+        at: float,
+        seq: Optional[int] = None,
+        slot: Optional[int] = None,
+        worker_id: Optional[int] = None,
+    ) -> None:
+        """Добавляет в календарь событие, не меняющее счётчики статистики
+
+        Используется для детализации пути заявки (генерация, выборка из буфера).
+        """
+        self._mark(at)
+        self._events.append(
+            TimelineEvent(
+                at=at,
+                kind=kind,
+                source_name=source_name,
+                source_type=source_type,
+                bid_id=bid_id,
+                seq=seq,
+                slot=slot,
+                worker_id=worker_id,
+            )
+        )
+
+    def record_generated(
+        self,
+        bid_id: int,
+        source_name: str,
+        source_type: ServerTypes,
+        at: float,
+        seq: Optional[int] = None,
+    ) -> None:
+        """Источник сгенерировал заявку и отправил её в ДП (ИБ/ИЗ2)"""
+        self.record_event(
+            EventKind.GENERATED, bid_id, source_name, source_type, at, seq=seq
+        )
+
+    def record_pulled(
+        self,
+        bid_id: int,
+        source_name: str,
+        source_type: ServerTypes,
+        slot: int,
+        at: float,
+    ) -> None:
+        """ДВ выбрал заявку из буфера (Д2Б4)"""
+        self.record_event(
+            EventKind.PULLED,
+            bid_id,
+            source_name,
+            source_type,
+            at,
+            slot=slot,
+        )
+
     def record_tech_reject(
         self,
         bid_id: int,

@@ -267,6 +267,13 @@ class Simulation:
         )
         self._next_bid_id += 1
 
+        self._collector.record_generated(
+            bid_id=bid.bid_id,
+            source_name=source.name,
+            source_type=source.source_type,
+            at=self._now,
+        )
+
         if len(self._buffer) >= self._config.buffer_capacity:  # type: ignore[union-attr]
             self._collector.record_intake(
                 bid_id=bid.bid_id,
@@ -324,6 +331,13 @@ class Simulation:
             worker.busy = True
             worker.current = bid
             worker.service_started = self._now
+            self._collector.record_pulled(
+                bid_id=bid.bid_id,
+                source_name=bid.source_name,
+                source_type=bid.source_type,
+                slot=bid.slot,
+                at=self._now,
+            )
             self._collector.record_taken(
                 bid_id=bid.bid_id,
                 source_name=bid.source_name,

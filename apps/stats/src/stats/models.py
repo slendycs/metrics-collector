@@ -10,11 +10,13 @@ from models import ServerTypes, WorkerBidDTO
 class EventKind(StrEnum):
     """Тип события в календаре событий (ОД1/ОД3)"""
 
-    STORED = 'stored'            # заявка принята и поставлена в буфер
+    GENERATED = 'generated'          # источник сгенерировал заявку (отправка на ДП)
+    STORED = 'stored'                # заявка принята и поставлена в буфер
     BUFFER_REJECT = 'buffer_reject'  # отказ в буфере (Д1ОО5)
-    TECH_REJECT = 'tech_reject'  # техническая потеря при requeue
-    TAKEN = 'taken'              # заявка выбрана из буфера и поставлена на прибор
-    DONE = 'done'                # прибор завершил обслуживание
+    TECH_REJECT = 'tech_reject'      # техническая потеря при requeue
+    PULLED = 'pulled'                # заявка выбрана из буфера (Д2Б4)
+    TAKEN = 'taken'                  # заявка отправлена на прибор (Д2П1)
+    DONE = 'done'                    # прибор завершил обслуживание
 
 
 class TimelineEvent(BaseModel):

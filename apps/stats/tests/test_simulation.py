@@ -240,6 +240,106 @@ class TestSimulation:
             assert collector.summary().sources[0].served == 1
 
     @pytest.mark.unit
+    @allure.title("Поступление пишет generated -> stored -> pulled -> taken [UNIT]")
+    def test_arrival_event_order(self):
+        with allure.step("Настроить модель со свободным прибором"):
+            simulation, collector = _make_sim(capacity=2)
+
+        with allure.step("Выполнить одно поступление под фиксированными задержками"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=5.0
+            ):
+                simulation.step()
+
+        with allure.step("Проверить порядок событий пути заявки"):
+            kinds = [event.kind for event in collector.timeline()]
+            assert kinds == [
+                EventKind.GENERATED,
+                EventKind.STORED,
+                EventKind.PULLED,
+                EventKind.TAKEN,
+            ]
+            first_at = collector.timeline()[0].at
+            assert all(
+                event.at == pytest.approx(first_at)
+                for event in collector.timeline()
+            )
+
+    @pytest.mark.unit
+    @allure.title("generate-событие не увеличивает счётчик generated в summary [UNIT]")
+    def test_generated_event_not_counted_in_summary(self):
+        with allure.step("Настроить модель и выполнить одно поступление"):
+            simulation, collector = _make_sim(capacity=2)
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=5.0
+            ):
+                simulation.step()
+
+        with allure.step("Проверить, что событие GENERATED одно, а счётчик равен 1"):
+            generated_events = [
+                event
+                for event in collector.timeline()
+                if event.kind is EventKind.GENERATED
+            ]
+            assert len(generated_events) == 1
+            assert collector.summary().generated == 1
+
+    @pytest.mark.unit
+    @allure.title("При отказе буфера пишутся generated -> buffer_reject без pulled/taken [UNIT]")
+    def test_buffer_reject_event_order(self):
+        with allure.step("Настроить узкий буфер и медленный прибор"):
+            simulation, collector = _make_sim(capacity=1)
+
+        with allure.step("Заполнить прибор и буфер двумя поступлениями"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                simulation.step()
+                simulation.step()
+                before = len(collector.timeline())
+
+        with allure.step("Выполнить третье поступление при полном буфере"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                simulation.step()
+
+        with allure.step("Проверить только события отказа"):
+            new_events = collector.timeline()[before:]
+            assert [event.kind for event in new_events] == [
+                EventKind.GENERATED,
+                EventKind.BUFFER_REJECT,
+            ]
+
+    @pytest.mark.unit
+    @allure.title("Завершение обслуживания пишет событие done [UNIT]")
+    def test_completion_appends_done_event(self):
+        with allure.step("Настроить модель с быстрым обслуживанием"):
+            simulation, collector = _make_sim(capacity=2)
+
+        with allure.step("Выполнить поступление и завершение"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=10.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=1.0
+            ):
+                simulation.step()
+                simulation.step()
+
+        with allure.step("Проверить последнее событие DONE"):
+            last_event = collector.timeline()[-1]
+            assert last_event.kind is EventKind.DONE
+            assert collector.summary().sources[0].served == 1
+
+    @pytest.mark.unit
     @allure.title("run останавливает генерацию на max_bids и дослуживает очередь [UNIT]")
     def test_run_stops_at_max_bids(self):
         with allure.step("Настроить модель и запустить прогон до 3 заявок"):

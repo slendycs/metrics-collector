@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import allure
 import pytest
 
@@ -69,6 +71,151 @@ class TestStatsCollector:
             event = collector.timeline()[0]
             assert event.kind is EventKind.TECH_REJECT
             assert event.bid_id == 3
+
+    @pytest.mark.unit
+    @allure.title("record_generated пишет событие GENERATED, не трогая счётчики [UNIT]")
+    def test_record_generated_appends_event(self, collector: StatsCollector):
+        with allure.step("Записать событие генерации с номером в источнике"):
+            collector.record_generated(
+                bid_id=4,
+                source_name="agent-1",
+                source_type=ServerTypes.TEST,
+                at=1.5,
+                seq=9,
+            )
+
+        with allure.step("Проверить событие GENERATED и его поля"):
+            event = collector.timeline()[0]
+            assert event.kind is EventKind.GENERATED
+            assert event.bid_id == 4
+            assert event.source_name == "agent-1"
+            assert event.source_type is ServerTypes.TEST
+            assert event.seq == 9
+            assert event.slot is None
+            assert event.worker_id is None
+
+        with allure.step("Проверить, что счётчики источников не изменились"):
+            assert collector.generated == 0
+            assert collector.rejected == 0
+            assert collector.summary().sources == []
+            assert collector.total_time == pytest.approx(0.0)
+
+    @pytest.mark.unit
+    @allure.title("record_pulled пишет событие PULLED со слотом, не трогая счётчики [UNIT]")
+    def test_record_pulled_appends_event(self, collector: StatsCollector):
+        with allure.step("Записать событие выборки из буфера"):
+            collector.record_pulled(
+                bid_id=5,
+                source_name="agent-1",
+                source_type=ServerTypes.TEST,
+                slot=3,
+                at=2.0,
+            )
+
+        with allure.step("Проверить событие PULLED и его поля"):
+            event = collector.timeline()[0]
+            assert event.kind is EventKind.PULLED
+            assert event.bid_id == 5
+            assert event.slot == 3
+            assert event.seq is None
+            assert event.worker_id is None
+
+        with allure.step("Проверить, что счётчики источников не изменились"):
+            assert collector.generated == 0
+            assert collector.rejected == 0
+            assert collector.summary().sources == []
+
+    @pytest.mark.unit
+    @allure.title("record_event не меняет generated/rejected/served и времена [UNIT]")
+    def test_record_event_keeps_counters(self, collector: StatsCollector):
+        with allure.step("Заполнить статистику источника и прибора"):
+            collector.record_intake(
+                1, 1, "agent-1", ServerTypes.TEST, True, 0, at=0.0
+            )
+            collector.record_intake(
+                2, 2, "agent-1", ServerTypes.TEST, False, None, at=1.0
+            )
+            collector.record_taken(
+                1, "agent-1", ServerTypes.TEST, worker_id=1, slot=0,
+                wait=2.0, at=2.0,
+            )
+            collector.record_done(
+                1, "agent-1", ServerTypes.TEST, worker_id=1,
+                service=3.0, at=5.0,
+            )
+            before = collector.summary()
+
+        with allure.step("Добавить нейтральное событие через record_event"):
+            collector.record_event(
+                EventKind.GENERATED, 3, "agent-1", ServerTypes.TEST, at=4.0
+            )
+            after = collector.summary()
+
+        with allure.step("Проверить неизменность агрегатов и времен"):
+            assert after.generated == before.generated == 2
+            assert after.rejected == before.rejected == 1
+            assert after.sources[0].served == before.sources[0].served == 1
+            assert after.sources[0].t_wait == pytest.approx(before.sources[0].t_wait)
+            assert after.sources[0].t_service == pytest.approx(
+                before.sources[0].t_service
+            )
+            assert after.total_time == pytest.approx(before.total_time)
+
+    @pytest.mark.unit
+    @allure.title("record_event обновляет total_time по времени события [UNIT]")
+    def test_record_event_updates_total_time(self, collector: StatsCollector):
+        with allure.step("Записать начальное событие в момент 1.0"):
+            collector.record_event(
+                EventKind.STORED, 1, "agent-1", ServerTypes.TEST, at=1.0
+            )
+
+        with allure.step("Записать событие позже по времени"):
+            collector.record_event(
+                EventKind.GENERATED, 2, "agent-1", ServerTypes.TEST, at=6.0
+            )
+
+        with allure.step("Проверить total_time между крайними событиями"):
+            assert collector.total_time == pytest.approx(5.0)
+
+    @pytest.mark.unit
+    @allure.title("record_generated делегирует в record_event с kind=GENERATED [UNIT]")
+    def test_record_generated_delegates(self, collector: StatsCollector):
+        with allure.step("Подменить record_event"):
+            with patch.object(collector, "record_event") as record_event:
+                with allure.step("Вызвать record_generated"):
+                    collector.record_generated(
+                        7, "agent-1", ServerTypes.TEST, at=2.0, seq=3
+                    )
+
+        with allure.step("Проверить делегирование с нужными аргументами"):
+            record_event.assert_called_once_with(
+                EventKind.GENERATED,
+                7,
+                "agent-1",
+                ServerTypes.TEST,
+                2.0,
+                seq=3,
+            )
+
+    @pytest.mark.unit
+    @allure.title("record_pulled делегирует в record_event с kind=PULLED и слотом [UNIT]")
+    def test_record_pulled_delegates(self, collector: StatsCollector):
+        with allure.step("Подменить record_event"):
+            with patch.object(collector, "record_event") as record_event:
+                with allure.step("Вызвать record_pulled"):
+                    collector.record_pulled(
+                        8, "agent-1", ServerTypes.TEST, slot=4, at=3.0
+                    )
+
+        with allure.step("Проверить делегирование с нужными аргументами"):
+            record_event.assert_called_once_with(
+                EventKind.PULLED,
+                8,
+                "agent-1",
+                ServerTypes.TEST,
+                3.0,
+                slot=4,
+            )
 
     @pytest.mark.unit
     @allure.title("record_taken обновляет T_ож источника и создаёт прибор [UNIT]")

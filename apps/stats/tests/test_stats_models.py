@@ -31,9 +31,11 @@ class TestStatsModels:
     def test_event_kind_values(self):
         with allure.step("Сравнить значения EventKind"):
             assert [kind.value for kind in EventKind] == [
+                "generated",
                 "stored",
                 "buffer_reject",
                 "tech_reject",
+                "pulled",
                 "taken",
                 "done",
             ]

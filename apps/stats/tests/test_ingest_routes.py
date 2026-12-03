@@ -151,6 +151,32 @@ class TestIngestRoutes:
             assert len(response.json()) == 1
             assert response.json()[0]["kind"] == EventKind.STORED.value
 
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("GET /timeline отдаёт события generated и pulled [INTEGRATION]")
+    async def test_timeline_endpoint_new_kinds(
+        self, app, client, collector: StatsCollector
+    ):
+        with allure.step("Подменить сборщик и записать новые события"):
+            app.dependency_overrides[get_collector] = lambda: collector
+            collector.record_generated(
+                42, "agent-1", ServerTypes.TEST, at=0.0, seq=1
+            )
+            collector.record_pulled(
+                42, "agent-1", ServerTypes.TEST, slot=0, at=1.0
+            )
+
+        with allure.step("Запросить GET /timeline через ASGI"):
+            response = await client.get("/timeline")
+
+        with allure.step("Проверить новые типы событий в ответе"):
+            assert response.status_code == 200
+            kinds = [event["kind"] for event in response.json()]
+            assert kinds == [
+                EventKind.GENERATED.value,
+                EventKind.PULLED.value,
+            ]
+
     @pytest.mark.unit
     @pytest.mark.asyncio
     @allure.title("Обработчик task_status отклоняет неизвестный статус [UNIT]")

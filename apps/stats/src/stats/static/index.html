@@ -139,6 +139,7 @@
   .kind { display: inline-flex; align-items: center; gap: 6px; }
   .kind i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .k-stored { background: var(--accent); } .k-buffer_reject, .k-tech_reject { background: var(--danger); }
+  .k-generated { background: #a9c0ff; } .k-pulled { background: #7dd3fc; }
   .k-taken { background: var(--accent2); } .k-done { background: var(--ok); }
   .path { display: flex; flex-direction: column; gap: 8px; }
   .path-step { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 11px; background: rgba(255,255,255,.025); border: 1px solid var(--line); font-size: 12.5px; }
@@ -460,7 +461,15 @@
   const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toFixed(d);
   const pct = (x) => `${(Number(x) * 100).toFixed(1)}%`;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const KIND_RU = { stored: "постановка в буфер", buffer_reject: "отказ (буфер полон)", tech_reject: "техническая потеря", taken: "выбор на прибор", done: "обслуживание завершено" };
+  const KIND_RU = {
+    generated: "генерация (источник → ДП)",
+    stored: "постановка в буфер",
+    buffer_reject: "отказ (буфер полон)",
+    tech_reject: "техническая потеря",
+    pulled: "выборка из буфера (Д2Б4)",
+    taken: "отправка на прибор (Д2П1)",
+    done: "обслуживание завершено",
+  };
 
   const DEFAULT_CONFIG = {
     buffer_capacity: 10,
@@ -558,10 +567,12 @@
   function describeEvent(ev) {
     const src = ev.source_name;
     switch (ev.kind) {
+      case "generated": return `Заявка #${ev.bid_id} сгенерирована источником ${src} → ДП (ИЗ2)`;
       case "stored": return `Заявка #${ev.bid_id} от ${src} → слот ${ev.slot} (Д1ОЗ3)`;
       case "buffer_reject": return `Заявка #${ev.bid_id} от ${src} — отказ: буфер полон (Д1ОО5)`;
       case "tech_reject": return `Заявка #${ev.bid_id} от ${src} — техническая потеря`;
-      case "taken": return `Заявка #${ev.bid_id} (${src}) → прибор П${ev.worker_id}, ожидание ${fmt(ev.value)} с (Д2Б4/Д2П1)`;
+      case "pulled": return `Заявка #${ev.bid_id} (${src}) выбрана из слота ${ev.slot} → ДВ (Д2Б4)`;
+      case "taken": return `Заявка #${ev.bid_id} (${src}) отправлена на прибор П${ev.worker_id}, ожидание ${fmt(ev.value)} с (Д2П1)`;
       case "done": return `Заявка #${ev.bid_id} обслужена на П${ev.worker_id} за ${fmt(ev.value)} с`;
       default: return JSON.stringify(ev);
     }
@@ -690,9 +701,11 @@
     const on = (sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add("active"));
     const rej = (sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add("reject"));
     if (!kind) return;
-    if (kind === "stored") { on('[data-flow="collect"]'); on('[data-flow="put"]'); on("#n-intake"); on("#n-buffer"); }
+    if (kind === "generated") { on('[data-flow="collect"]'); on("#n-sources"); on("#n-intake"); }
+    else if (kind === "stored") { on('[data-flow="put"]'); on("#n-intake"); on("#n-buffer"); }
     else if (kind === "buffer_reject" || kind === "tech_reject") { rej('[data-flow="put"]'); rej("#n-buffer"); rej('[data-flow="stats"]'); }
-    else if (kind === "taken") { on('[data-flow="pull"]'); on('[data-flow="push"]'); on("#n-dispatcher"); on("#n-workers"); }
+    else if (kind === "pulled") { on('[data-flow="pull"]'); on("#n-buffer"); on("#n-dispatcher"); }
+    else if (kind === "taken") { on('[data-flow="push"]'); on("#n-dispatcher"); on("#n-workers"); }
     else if (kind === "done") { on('[data-flow="db"]'); on("#n-workers"); on("#n-influx"); }
   }
 

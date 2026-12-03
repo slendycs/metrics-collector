@@ -33,6 +33,13 @@ class TestServiceUiRoutes:
             assert 'id="target-badges"' in body
             assert "status-chip" in body
 
+        with allure.step("Проверить подписи и CSS-классы новых видов событий"):
+            assert "генерация (источник → ДП)" in body
+            assert "выборка из буфера (Д2Б4)" in body
+            assert "отправка на прибор (Д2П1)" in body
+            assert "k-generated" in body
+            assert "k-pulled" in body
+
     @pytest.mark.integration
     @pytest.mark.asyncio
     @allure.title("GET / и GET /ui отдают один и тот же интерфейс [INTEGRATION]")
