@@ -52,6 +52,9 @@ class TestWorkerConfig:
             assert settings.uvicorn_host == "0.0.0.0"
             assert settings.uvicorn_port == 8002
 
+        with allure.step("Проверить интервал повторной регистрации"):
+            assert settings.register_interval == 10.0
+
     @pytest.mark.unit
     @allure.title("Настройки принимают корректные значения всех полей [UNIT]")
     def test_accepts_valid_values(self):
@@ -78,6 +81,7 @@ class TestWorkerConfig:
                 pagerduty_routing_key="rk",
                 pagerduty_source="custom-src",
                 log_level="DEBUG",
+                register_interval=2.5,
             )
 
         with allure.step("Проверить сохранённые режимы и параметры аномалий"):
@@ -102,6 +106,7 @@ class TestWorkerConfig:
             assert settings.pagerduty_routing_key == "rk"
             assert settings.pagerduty_source == "custom-src"
             assert settings.log_level is LogLevel.DEBUG
+            assert settings.register_interval == 2.5
 
     @pytest.mark.unit
     @allure.title("anomaly_prob больше не обязателен [UNIT]")
@@ -284,6 +289,29 @@ class TestWorkerConfig:
                 _make_settings(uvicorn_port=port)
 
     @pytest.mark.unit
+    @allure.title("Настройки принимают положительный register_interval {value} [UNIT]")
+    @pytest.mark.parametrize(
+        "value",
+        [pytest.param(0.1, id="small"), pytest.param(60.0, id="large")],
+    )
+    def test_accepts_positive_register_interval(self, value):
+        with allure.step(f"Создать настройки с register_interval={value}"):
+            settings = _make_settings(register_interval=value)
+
+        with allure.step("Проверить сохранённый интервал"):
+            assert settings.register_interval == value
+
+    @pytest.mark.unit
+    @allure.title("Настройки отклоняют register_interval={value} [UNIT]")
+    @pytest.mark.parametrize(
+        "value", [pytest.param(0, id="zero"), pytest.param(-1.0, id="negative")]
+    )
+    def test_rejects_non_positive_register_interval(self, value):
+        with allure.step(f"Попытаться создать настройки с register_interval={value}"):
+            with pytest.raises(ValidationError):
+                _make_settings(register_interval=value)
+
+    @pytest.mark.unit
     @pytest.mark.parametrize(
         "field",
         [
@@ -326,6 +354,7 @@ class TestWorkerConfig:
             monkeypatch.setenv("DB_URL", "http://db.env.test")
             monkeypatch.setenv("PAGERDUTY_URL", "http://pager.env.test")
             monkeypatch.setenv("LOG_LEVEL", "WARNING")
+            monkeypatch.setenv("REGISTER_INTERVAL", "3.5")
 
         with allure.step("Создать настройки без .env файла"):
             settings = Settings(_env_file=None)  # type: ignore
@@ -342,6 +371,7 @@ class TestWorkerConfig:
             assert settings.db_url == "http://db.env.test"
             assert settings.pagerduty_url == "http://pager.env.test"
             assert settings.log_level is LogLevel.WARNING
+            assert settings.register_interval == 3.5
 
     @pytest.mark.integration
     @allure.title("Настройки читаются из реального .env файла [INTEGRATION]")
@@ -359,6 +389,7 @@ class TestWorkerConfig:
                 "DB_URL",
                 "PAGERDUTY_URL",
                 "LOG_LEVEL",
+                "REGISTER_INTERVAL",
             ):
                 monkeypatch.delenv(name, raising=False)
 
@@ -375,7 +406,8 @@ class TestWorkerConfig:
                 "WORKER_URL=http://worker.file.test\n"
                 "DB_URL=http://db.file.test\n"
                 "PAGERDUTY_URL=http://pager.file.test\n"
-                "LOG_LEVEL=ERROR\n",
+                "LOG_LEVEL=ERROR\n"
+                "REGISTER_INTERVAL=7.5\n",
                 encoding="utf-8",
             )
 
@@ -394,3 +426,4 @@ class TestWorkerConfig:
             assert settings.db_url == "http://db.file.test"
             assert settings.pagerduty_url == "http://pager.file.test"
             assert settings.log_level is LogLevel.ERROR
+            assert settings.register_interval == 7.5

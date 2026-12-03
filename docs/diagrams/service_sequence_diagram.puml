@@ -29,6 +29,7 @@ note over DV : запуск watchdog (раз в watchdog_interval)
 W -> DV : POST /register(worker_id, url, priority)
 DV -> DV : add_worker(worker)\nсписок упорядочен по priority (Д2П1)
 DV --> W : 200 OK
+note over W,DV : воркер повторяет регистрацию каждые REGISTER_INTERVAL секунд\n(переживает перезапуск ДВ; UNAVAILABLE снова становится IDLE)
 DV -> DV : _try_dispatch() (триггер: новый воркер)
 
 == Триггер А: срабатывание таймера агента (ИБ — бесконечный, ИЗ2 — равномерный интервал) ==
@@ -191,6 +192,11 @@ else Автоматический режим (ОР1: сводная таблиц
   end
   ST --> OP : SimulationRunResponse(summary, iterations)
 end
+
+== Диагностика ==
+OP -> DV : GET /workers
+DV --> OP : список воркеров (id, url, priority, status, current_bid_id)
+note over OP : если список пуст или все UNAVAILABLE — буфер не разбирается,\nновые заявки получают отказ (Д1ОО5)
 
 == Веб-интерфейс (СМО UI) ==
 OP -> ST : GET / (или /ui)

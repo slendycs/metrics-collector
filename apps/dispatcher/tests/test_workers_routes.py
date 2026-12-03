@@ -1,3 +1,4 @@
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import allure
@@ -6,7 +7,9 @@ import pytest
 
 from dispatcher.config import get_manager
 from dispatcher.main import app
+from dispatcher.models import WorkerStatus
 from dispatcher.worker import WorkerClient
+from fixtures_dispatcher.dispatcher import FakeBuffer
 
 
 async def _post(path: str, payload: dict, manager) -> httpx.Response:
@@ -18,6 +21,19 @@ async def _post(path: str, payload: dict, manager) -> httpx.Response:
             transport=transport, base_url="http://dispatcher.test"
         ) as client:
             return await client.post(path, json=payload)
+    finally:
+        app.dependency_overrides.pop(get_manager, None)
+
+
+async def _get(path: str, manager) -> httpx.Response:
+    """Шлёт GET в ASGI-приложение с подменённым менеджером воркеров."""
+    app.dependency_overrides[get_manager] = lambda: manager
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://dispatcher.test"
+        ) as client:
+            return await client.get(path)
     finally:
         app.dependency_overrides.pop(get_manager, None)
 
@@ -147,3 +163,103 @@ class TestWorkersRoutes:
         with allure.step("Проверить код 422 и отсутствие вызова менеджера"):
             assert response.status_code == 422
             manager.on_worker_free.assert_not_awaited()
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("GET /workers возвращает пустой список без воркеров [UNIT]")
+    async def test_list_workers_empty(self, manager_factory):
+        with allure.step("Подготовить менеджер без воркеров"):
+            manager = manager_factory()
+
+        with allure.step("Запросить список воркеров"):
+            response = await _get("/workers", manager)
+
+        with allure.step("Проверить пустой ответ"):
+            assert response.status_code == 200
+            assert response.json() == []
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("GET /workers показывает зарегистрированного воркера [UNIT]")
+    async def test_list_workers_after_registration(self, manager_factory):
+        with allure.step("Подготовить менеджер и зарегистрировать воркера"):
+            manager = manager_factory()
+            response = await _post(
+                "/register",
+                {"worker_id": 3, "url": "http://worker.test/", "priority": 2},
+                manager,
+            )
+            assert response.status_code == 200
+
+        with allure.step("Запросить список воркеров"):
+            response = await _get("/workers", manager)
+
+        with allure.step("Проверить поля воркера в ответе"):
+            assert response.status_code == 200
+            assert response.json() == [
+                {
+                    "worker_id": 3,
+                    "url": "http://worker.test",
+                    "priority": 2,
+                    "status": WorkerStatus.IDLE.value,
+                    "current_bid_id": None,
+                    "started_at": None,
+                }
+            ]
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("GET /workers отражает занятого воркера с текущей заявкой [UNIT]")
+    async def test_list_workers_reflects_busy_worker(
+        self, manager_factory, worker_factory, take_result_factory
+    ):
+        with allure.step("Подготовить менеджер, заявку и свободного воркера"):
+            taken = take_result_factory(slot=1, id=21)
+            manager = manager_factory(buffer=FakeBuffer(take_results=[taken]))
+            worker = worker_factory(
+                worker_id=4, url="http://worker.test", priority=1
+            )
+
+        with allure.step("Зарегистрировать воркера и выдать ему заявку"):
+            await manager.add_worker(worker)
+
+        with allure.step("Запросить список воркеров"):
+            response = await _get("/workers", manager)
+
+        with allure.step("Проверить статус BUSY и текущую заявку"):
+            assert response.status_code == 200
+            worker_data = response.json()[0]
+            assert worker_data["worker_id"] == 4
+            assert worker_data["status"] == WorkerStatus.BUSY.value
+            assert worker_data["current_bid_id"] == 21
+            assert worker_data["started_at"] is not None
+            assert datetime.fromisoformat(worker_data["started_at"]) is not None
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("GET /workers отражает недоступного воркера после отказа [UNIT]")
+    async def test_list_workers_reflects_unavailable_worker(
+        self, manager_factory, worker_factory, take_result_factory
+    ):
+        with allure.step("Подготовить отказывающего воркера и заявку"):
+            taken = take_result_factory(slot=1, id=22)
+            manager = manager_factory(
+                buffer=FakeBuffer(take_results=[taken], requeue_result=True)
+            )
+            worker = worker_factory(
+                worker_id=5, url="http://worker.test", priority=1, push_result=False
+            )
+
+        with allure.step("Зарегистрировать воркера и выдать ему заявку"):
+            await manager.add_worker(worker)
+
+        with allure.step("Запросить список воркеров"):
+            response = await _get("/workers", manager)
+
+        with allure.step("Проверить статус UNAVAILABLE без текущей заявки"):
+            assert response.status_code == 200
+            worker_data = response.json()[0]
+            assert worker_data["worker_id"] == 5
+            assert worker_data["status"] == WorkerStatus.UNAVAILABLE.value
+            assert worker_data["current_bid_id"] is None
+            assert worker_data["started_at"] is None

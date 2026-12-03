@@ -39,6 +39,40 @@ class TestWorkerClient:
             assert worker._url == "http://worker.test"
 
     @pytest.mark.unit
+    @allure.title("Свойство url возвращает адрес без завершающего слеша [UNIT]")
+    def test_url_property_strips_trailing_slash(self):
+        with allure.step("Создать воркера с завершающим слешем в URL"):
+            worker = WorkerClient(
+                worker_id=1,
+                url="http://worker.test/",
+                priority=1,
+            )
+
+        with allure.step("Проверить адрес воркера"):
+            assert worker.url == "http://worker.test"
+
+    @pytest.mark.unit
+    @allure.title("update_contact обновляет url и приоритет [UNIT]")
+    def test_update_contact_updates_url_and_priority(self):
+        with allure.step("Создать воркера с исходным контактом"):
+            worker = WorkerClient(
+                worker_id=1,
+                url="http://old.test",
+                priority=3,
+            )
+
+        with allure.step("Обновить контакт воркера"):
+            worker.update_contact("http://new.test/", priority=1)
+
+        with allure.step("Проверить обновлённые url и приоритет"):
+            assert worker.url == "http://new.test"
+            assert worker.priority == 1
+
+        with allure.step("Проверить, что состояние обработки не изменилось"):
+            assert worker.status is WorkerStatus.IDLE
+            assert worker.current_bid is None
+
+    @pytest.mark.unit
     @pytest.mark.asyncio
     @allure.title("push отправляет BidDTO на /process и возвращает True при 202 [UNIT]")
     async def test_push_sends_bid_and_returns_true(self, bid_factory):

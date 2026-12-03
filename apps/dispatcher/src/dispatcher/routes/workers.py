@@ -33,3 +33,25 @@ async def update_worker_status(
         task_id=payload.task_id,
         t_service=payload.t_service,
     )
+
+
+@workers_router.get('/workers', status_code=200)
+async def list_workers(
+    manager: WorkerManager = Depends(get_manager),
+) -> list[dict]:
+    """Диагностика: зарегистрированные воркеры и их состояние"""
+    return [
+        {
+            'worker_id': worker.id,
+            'url': worker.url,
+            'priority': worker.priority,
+            'status': worker.status.value,
+            'current_bid_id': (
+                worker.current_bid.id if worker.current_bid else None
+            ),
+            'started_at': (
+                worker.started_at.isoformat() if worker.started_at else None
+            ),
+        }
+        for worker in manager.workers
+    ]

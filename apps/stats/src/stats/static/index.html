@@ -365,6 +365,7 @@
       </div>
     </div>
     <div class="metrics" id="live-metrics"></div>
+    <div class="banner hidden" id="live-alert"><span class="dot"></span><span id="live-alert-text"></span></div>
     <div class="bottom">
       <div class="panel" style="padding:14px">
         <div class="lane-title"><span>Календарь событий · ОД3</span><span id="live-events-count">0</span></div>
@@ -789,6 +790,16 @@
         { k: "Время реализации", v: `${fmt(summary.total_time)} с` },
         { k: "N требуемое", v: precision.n_required ?? "—" },
       ].map((m) => `<div class="metric"><div class="k">${m.k}</div><div class="v ${m.cls || ""}">${m.v}</div></div>`).join("");
+
+      const alert = $("#live-alert");
+      if (summary.generated > 20 && summary.p_reject >= 0.9) {
+        alert.classList.remove("hidden");
+        $("#live-alert-text").innerHTML =
+          "Почти все заявки получают отказ: буфер не разбирается. Проверьте, что ДВ запущен и воркеры зарегистрированы: " +
+          "<code>curl localhost:8001/workers</code> и <code>docker compose logs dispatcher worker</code>.";
+      } else {
+        alert.classList.add("hidden");
+      }
 
       $("#live-events-count").textContent = events.length;
       $("#live-events-body").innerHTML = events.slice(-300).reverse().map((e) => `

@@ -16,7 +16,7 @@ component "Буфер (Д1ОЗ3, Д1ОО5, Д2Б4)\nlibs/buffer: Buffer ← Redi
 database "Redis + Lua\nput_bid / take_next / return_bid\nPub/Sub buffer_updated" as REDIS
 
 component "Сервис управления воркерами (ДВ, Д2П1)\napps/dispatcher: WorkerManager" as DV
-interface "POST /register\nPOST /update-status" as IDisp
+interface "POST /register\nPOST /update-status\nGET /workers" as IDisp
 
 package "Пул воркеров (ПЗ1)" {
   component "Воркер 1\nприоритет 1" as W1

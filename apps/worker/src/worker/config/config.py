@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     pagerduty_routing_key: str = ''
     pagerduty_source: str = 'metrics-collector'
 
+    register_interval: float = Field(default=10.0, gt=0.0)
     log_level: LogLevel = LogLevel.INFO
     uvicorn_host: str = '0.0.0.0'
     uvicorn_port: int = Field(default=8002, ge=1, le=65535)

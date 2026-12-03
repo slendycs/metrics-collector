@@ -33,11 +33,23 @@ class WorkerManager:
     async def add_worker(self, worker: WorkerClient) -> None:
         """Регистрирует воркера и пытается сразу отдать ему заявку"""
         async with self._lock:
-            if self._get_by_id(worker.id) is None:
+            existing = self._get_by_id(worker.id)
+            if existing is None:
                 self._workers.append(worker)
-                self._workers.sort(key=lambda item: (item.priority, item.id))
+            else:
+                # Повторная регистрация: воркер жив, обновляем контакт.
+                # BUSY не сбрасываем, иначе можно поставить заявку занятому.
+                existing.update_contact(worker.url, worker.priority)
+                if existing.status == WorkerStatus.UNAVAILABLE:
+                    existing.status = WorkerStatus.IDLE
+            self._workers.sort(key=lambda item: (item.priority, item.id))
 
         await self._try_dispatch()
+
+    @property
+    def workers(self) -> list[WorkerClient]:
+        """Список зарегистрированных воркеров для диагностики"""
+        return list(self._workers)
 
     async def on_buffer_updated(self) -> None:
         """Триггер Б1: в буфере появилась новая заявка"""

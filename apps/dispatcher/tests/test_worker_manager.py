@@ -53,6 +53,78 @@ class TestWorkerManager:
 
     @pytest.mark.unit
     @pytest.mark.asyncio
+    @allure.title("Повторная регистрация занятого воркера не сбрасывает BUSY [UNIT]")
+    async def test_add_worker_keeps_busy_status(
+        self, manager_factory, worker_factory, fake_buffer, take_result_factory
+    ):
+        with allure.step("Подготовить занятого воркера с исходным контактом"):
+            manager = manager_factory(buffer=fake_buffer)
+            existing = worker_factory(
+                worker_id=1, url="http://old.test", priority=3
+            )
+            existing.status = WorkerStatus.BUSY
+            existing.current_bid = take_result_factory(slot=1, id=11).bid
+            manager._workers.append(existing)
+
+        with allure.step("Повторно зарегистрировать воркера с новым контактом"):
+            renewed = worker_factory(
+                worker_id=1, url="http://new.test", priority=1
+            )
+            await manager.add_worker(renewed)
+
+        with allure.step("Проверить сохранение BUSY и обновление контакта"):
+            assert manager._workers == [existing]
+            assert existing.status is WorkerStatus.BUSY
+            assert existing.url == "http://new.test"
+            assert existing.priority == 1
+            assert existing.current_bid is not None
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("Повторная регистрация переводит UNAVAILABLE в IDLE [UNIT]")
+    async def test_add_worker_recovers_unavailable_worker(
+        self, manager_factory, worker_factory, fake_buffer
+    ):
+        with allure.step("Подготовить недоступного воркера"):
+            manager = manager_factory(buffer=fake_buffer)
+            existing = worker_factory(worker_id=2, priority=2)
+            existing.status = WorkerStatus.UNAVAILABLE
+            manager._workers.append(existing)
+
+        with allure.step("Повторно зарегистрировать воркера"):
+            renewed = worker_factory(
+                worker_id=2, url="http://new.test", priority=1
+            )
+            await manager.add_worker(renewed)
+
+        with allure.step("Проверить восстановление до IDLE и новый контакт"):
+            assert manager._workers == [existing]
+            assert existing.status is WorkerStatus.IDLE
+            assert existing.url == "http://new.test"
+            assert existing.priority == 1
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    @allure.title("Свойство workers возвращает копию списка воркеров [UNIT]")
+    async def test_workers_property_returns_copy(
+        self, manager_factory, worker_factory, fake_buffer
+    ):
+        with allure.step("Зарегистрировать одного воркера"):
+            manager = manager_factory(buffer=fake_buffer)
+            worker = worker_factory(worker_id=1)
+            await manager.add_worker(worker)
+
+        with allure.step("Получить список воркеров и изменить его"):
+            snapshot = manager.workers
+            snapshot.append(worker_factory(worker_id=2))
+
+        with allure.step("Проверить, что внутренний список не изменился"):
+            assert manager._workers == [worker]
+            assert manager.workers == [worker]
+            assert manager.workers is not manager.workers
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
     @allure.title("Диспетчеризация выбирает свободного воркера с минимальным priority [UNIT]")
     async def test_dispatch_chooses_highest_priority_worker(
         self, manager_factory, worker_factory, take_result_factory

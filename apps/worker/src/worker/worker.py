@@ -50,6 +50,11 @@ class Worker:
         """Занят ли воркер обработкой заявки"""
         return self._busy
 
+    @property
+    def id(self) -> int:
+        """Идентификатор воркера"""
+        return self._id
+
     async def register(self) -> None:
         """
         Регистрируется в диспетчере
@@ -69,7 +74,9 @@ class Worker:
                 json=payload,
             )
             response.raise_for_status()
-        logger.info(f'Worker {self._id} registered with priority {self._priority}')
+        logger.debug(
+            f'Worker {self._id} registered with priority {self._priority}'
+        )
 
     def run(self, bid: Bid) -> None:
         """Принимает заявку и запускает обработку в фоне"""

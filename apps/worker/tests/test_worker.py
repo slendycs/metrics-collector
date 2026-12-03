@@ -49,12 +49,22 @@ class TestWorker:
         with allure.step("Проверить поля и начальное состояние"):
             assert worker.busy is False
             assert worker._id == 4
+            assert worker.id == 4
             assert worker._priority == 2
             assert worker._service_mode is ServiceMode.REAL
             assert worker._detector is detector
             assert worker._dispatcher_url == "http://dispatcher.test"
             assert worker._worker_url == "http://worker.test"
             assert worker._task is None
+
+    @pytest.mark.unit
+    @allure.title("Свойство id возвращает идентификатор воркера [UNIT]")
+    def test_id_property_returns_worker_id(self, worker_factory):
+        with allure.step("Создать воркера с заданным id"):
+            worker = worker_factory(worker_id=42)
+
+        with allure.step("Проверить значение свойства id"):
+            assert worker.id == 42
 
     @pytest.mark.unit
     @pytest.mark.asyncio

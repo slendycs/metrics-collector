@@ -221,6 +221,7 @@ package "WorkerDispatcher" {
     +lifespan(app): None
     +register(worker_id: int, url: str, priority: int, manager: WorkerManager): None
     +update_status(worker_id: int, task_id: int, status: WorkerStatus, t_service: float, manager: WorkerManager): None
+    +list_workers(manager: WorkerManager): list<dict>
   }
   class WorkerManager {
     -_workers: list<WorkerClient>
@@ -229,6 +230,7 @@ package "WorkerDispatcher" {
     -_lock: Lock
     -_watchdog_interval: float
     -_task_timeout: float
+    +workers: list<WorkerClient>
     +add_worker(worker: WorkerClient): None
     +on_buffer_updated(): None
     +on_worker_free(worker_id: int, task_id: int, t_service: float): None
@@ -245,6 +247,8 @@ package "WorkerDispatcher" {
     +current_bid: Optional<Bid>
     +current_slot: Optional<int>
     +started_at: Optional<datetime>
+    +url: str
+    +update_contact(url: str, priority: int): None
     -_url: str
     +push(bid: Bid): bool
   }
@@ -299,9 +303,11 @@ package "WorkerService" {
     +pagerduty_url: str
     +pagerduty_routing_key: str
     +pagerduty_source: str
+    +register_interval: float
   }
   class WorkerApp <<FastAPI>> {
     +lifespan(app): None
+    +_register_loop(worker: Worker, interval: float): None
     +process(bid: WorkerBidDTO, worker: Worker): None
     +health(): int
   }
@@ -318,6 +324,7 @@ package "WorkerService" {
     -_alerts: AlertClient
     -_detector: AnomalyDetector
     +busy: bool
+    +id: int
     +register(): None
     +run(bid: Bid): None
     +shutdown(): None

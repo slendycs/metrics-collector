@@ -23,6 +23,16 @@ class WorkerClient:
         self.started_at: Optional[datetime] = None
         self._url = url.rstrip('/')
 
+    def update_contact(self, url: str, priority: int) -> None:
+        """Обновляет адрес и приоритет при повторной регистрации"""
+        self.priority = priority
+        self._url = url.rstrip('/')
+
+    @property
+    def url(self) -> str:
+        """Адрес воркера для диагностики"""
+        return self._url
+
     async def push(self, bid: Bid) -> bool:
         """
         Отправляет заявку воркеру на обработку
