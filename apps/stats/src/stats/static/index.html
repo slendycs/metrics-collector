@@ -55,9 +55,9 @@
     padding: 18px; box-shadow: var(--shadow); backdrop-filter: blur(8px);
   }
   .panel h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
-  .layout { display: grid; grid-template-columns: 310px 1fr; gap: 18px; align-items: start; }
+  .layout { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
   @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
-  .config-panel { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding: 14px; }
+  .config-panel { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding: 16px; }
   @media (max-width: 1100px) { .config-panel { position: static; max-height: none; } }
   .config-panel h2 { font-size: 12px; margin: 0 0 8px; }
   .config-panel label { margin: 5px 0 2px; font-size: 10.5px; }
@@ -67,9 +67,10 @@
   .cfg-head button { background: transparent; border: 1px dashed var(--line); color: var(--muted); border-radius: 7px; width: 22px; height: 22px; cursor: pointer; line-height: 1; }
   .cfg-head button:hover { color: var(--accent); border-color: var(--accent); }
   .cfg-cols { display: grid; gap: 4px; font-size: 9.5px; color: var(--muted); margin-bottom: 3px; }
-  .cfg-cols.src, .cfg-row.src { grid-template-columns: 1.3fr .85fr .6fr .6fr 20px; }
+  .cfg-cols.src, .cfg-row.src { grid-template-columns: 1.25fr 1fr .62fr .62fr 20px; }
   .cfg-cols.wrk, .cfg-row.wrk { grid-template-columns: .7fr .9fr .9fr 20px; }
-  .cfg-row { display: grid; gap: 4px; align-items: center; margin-bottom: 4px; }
+  .cfg-row { display: grid; gap: 5px; align-items: center; margin-bottom: 5px; }
+  .cfg-row input, .cfg-row select { min-width: 0; width: 100%; }
   .cfg-row .del { position: static; width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; line-height: 1; }
   .cfg-row .del:hover { color: var(--danger); border-color: var(--danger); }
   .cfg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
@@ -313,12 +314,10 @@
     <div class="layout">
       <aside class="panel config-panel">
         <h2>Параметры модели</h2>
-        <div class="grid2">
+        <div class="grid3">
           <div><label>Буфер, заявок</label><input id="cfg-capacity" type="number" min="1" value="10"></div>
-          <div><label>Целевой P отк, %</label><input id="target-p" type="number" min="0" max="100" step="1" value="10"></div>
-        </div>
-        <div class="grid2" style="margin-top:6px">
-          <div><label>Целевой K исп, %</label><input id="target-k" type="number" min="0" max="100" step="1" value="90"></div>
+          <div><label>P отк ≤, %</label><input id="target-p" type="number" min="0" max="100" step="1" value="10"></div>
+          <div><label>K исп ≥, %</label><input id="target-k" type="number" min="0" max="100" step="1" value="90"></div>
         </div>
 
         <div class="cfg-section">
@@ -494,13 +493,23 @@
   let toastTimer = null;
   function toast(m, err = false) { const el = $("#toast"); el.textContent = m; el.classList.toggle("error", err); el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3500); }
 
+  function activateTab(v) {
+    if (!["viz", "modes", "live"].includes(v)) v = "viz";
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === v));
+    $("#view-viz").classList.toggle("hidden", v !== "viz");
+    $("#view-modes").classList.toggle("hidden", v !== "modes");
+    $("#view-live").classList.toggle("hidden", v !== "live");
+    if (v === "viz") { renderViz(); if (app.vizSource === "real") refreshLiveData().catch(() => {}); }
+    if (v === "live") refreshLiveData().catch((e) => toast(e.message, true));
+  }
+
   // ---------- Конфиг ----------
   function renderConfigForm() {
     $("#cfg-capacity").value = app.config.buffer_capacity;
     $("#sources-form").innerHTML = app.config.sources.map((s, i) => `
       <div class="cfg-row src">
         <input data-src-name="${i}" value="${esc(s.name)}" title="Имя источника">
-        <select data-src-type="${i}" title="Тип источника">${["production","staging","test"].map((t) => `<option value="${t}" ${s.source_type===t?"selected":""}>${t}</option>`).join("")}</select>
+        <select data-src-type="${i}" title="Тип источника">${[["production","prod"],["staging","stage"],["test","test"]].map(([v,l]) => `<option value="${v}" ${s.source_type===v?"selected":""}>${l}</option>`).join("")}</select>
         <input type="number" step="0.1" min="0.1" data-src-min="${i}" value="${s.interval_min}" title="Интервал min">
         <input type="number" step="0.1" min="0.1" data-src-max="${i}" value="${s.interval_max}" title="Интервал max">
         <button class="del" data-del-source="${i}" title="Удалить">×</button>
@@ -775,14 +784,8 @@
 
   function bind() {
     document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-      tab.classList.add("active");
-      const v = tab.dataset.view;
-      $("#view-viz").classList.toggle("hidden", v !== "viz");
-      $("#view-modes").classList.toggle("hidden", v !== "modes");
-      $("#view-live").classList.toggle("hidden", v !== "live");
-      if (v === "viz") { renderViz(); if (app.vizSource === "real") refreshLiveData().catch(() => {}); }
-      if (v === "live") refreshLiveData().catch((e) => toast(e.message, true));
+      activateTab(tab.dataset.view);
+      location.hash = tab.dataset.view;
     }));
     document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
       document.querySelectorAll(".seg-btn").forEach((x) => x.classList.remove("active"));
@@ -822,6 +825,7 @@
       if (!app.state.configured) await configure(true);
       else { await fetchEvents(); await fetchSummary(); }
       renderModes(); renderViz();
+      activateTab(location.hash.replace("#", "") || "viz");
     } catch (e) { toast(`Ошибка инициализации: ${e.message}`, true); }
   }
   boot();
