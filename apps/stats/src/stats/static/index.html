@@ -137,6 +137,21 @@
   .status-pill { font-size: 11px; padding: 3px 9px; border-radius: 20px; background: rgba(255,255,255,.07); }
   .status-pill.on { background: rgba(56,225,176,.16); color: var(--ok); }
   .status-pill.off { background: rgba(255,93,122,.16); color: var(--danger); }
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
+    border-radius: 999px; border: 1px solid var(--line); font-size: 12px;
+    white-space: nowrap; color: var(--muted); background: rgba(255,255,255,.03);
+  }
+  .status-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .status-chip.on { color: #9df5d8; border-color: rgba(56,225,176,.45); background: rgba(56,225,176,.12); }
+  .status-chip.off { color: #ffb3c2; border-color: rgba(255,93,122,.45); background: rgba(255,93,122,.12); }
+  .target-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .target-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--muted); }
+  .target-chip.ok { color: #9df5d8; border-color: rgba(56,225,176,.45); background: rgba(56,225,176,.1); }
+  .target-chip.bad { color: #ffb3c2; border-color: rgba(255,93,122,.45); background: rgba(255,93,122,.1); }
+  .search-table { font-size: 11.5px; }
+  .search-table tr.best { background: rgba(56,225,176,.1); }
+  .search-table tr.best td { color: #c9ffef; }
 
   /* ---------- Диаграмма СМО ---------- */
   .viz-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -286,15 +301,26 @@
         <h2 style="margin-top:18px">Приборы</h2>
         <div id="workers-form"></div>
         <button class="btn ghost small" id="add-worker" style="margin-top:8px">+ прибор</button>
+        <h2 style="margin-top:18px">Целевые показатели</h2>
+        <div class="grid2">
+          <div><label>P отк ≤, %</label><input id="target-p" type="number" min="0" max="100" step="1" value="10"></div>
+          <div><label>K исп ≥, %</label><input id="target-k" type="number" min="0" max="100" step="1" value="90"></div>
+        </div>
         <div class="btn-row">
           <button class="btn ok" id="apply-config" style="flex:1">Применить</button>
           <button class="btn ghost" id="reset-sim">Сброс</button>
         </div>
+        <div class="btn-row">
+          <button class="btn warn" id="demo-50" style="flex:1">Демо ~50% отказов</button>
+          <button class="btn ghost" id="search-config">Подобрать конфигурацию</button>
+        </div>
         <p class="hint" style="margin-top:12px">Интервал источника — <b>U(min,max)</b> (ИЗ2), время обслуживания — <b>Exp(1/mean)</b> (ПЗ1), приоритет источника — Д2Б4, прибора — Д2П1.</p>
+        <p class="hint">Порог отказа — это <b>требование</b>, а не входной параметр: модель сама считает `P_отк` по числу отказов. Управляйте нагрузкой (числом источников/интервалом), числом приборов, их скоростью и размером буфера. «Подобрать конфигурацию» перебирает варианты под ваши пороги.</p>
       </aside>
 
       <div>
         <div class="metrics" id="metrics"></div>
+        <div class="target-row" id="target-badges"></div>
         <div class="banner" id="event-banner"><span class="dot"></span><span id="event-text">Примените параметры и нажмите «Шаг» или запустите авто-прогон.</span><span class="time" id="event-time"></span></div>
         <div class="panel" style="padding:14px;margin-bottom:14px">
           <div class="btn-row" style="margin:0">
@@ -302,7 +328,7 @@
             <span style="display:flex;gap:6px;align-items:center"><input id="steps-count" type="number" min="1" value="10" style="width:90px"><button class="btn ghost" id="step-n">Выполнить шагов</button></span>
             <span style="display:flex;gap:6px;align-items:center"><input id="auto-bids" type="number" min="1" value="1000" style="width:110px"><button class="btn warn" id="run-auto">Авто-прогон</button></span>
             <button class="btn ok" id="run-precision">До точности (δ=0.1)</button>
-            <span class="status-pill off" id="sim-status">не настроена</span>
+            <span class="status-chip off" id="sim-status"><span class="dot"></span>Модель не настроена</span>
           </div>
         </div>
         <div class="bottom">
@@ -335,6 +361,13 @@
             </table></div>
             <div id="precision-box" style="margin-top:8px"></div>
           </div>
+        </div>
+        <div class="panel hidden" id="search-panel" style="padding:14px;margin-top:14px">
+          <div class="d-title"><span>Подбор конфигурации под пороги</span><span id="search-info" class="d-badge">—</span></div>
+          <div class="table-wrap" style="max-height:300px"><table class="search-table">
+            <thead><tr><th>Приборов</th><th>Буфер</th><th>t обсл</th><th>P отк</th><th>K исп (min)</th><th>T преб (max)</th><th>Пороги</th><th></th></tr></thead>
+            <tbody id="search-body"></tbody>
+          </table></div>
         </div>
       </div>
     </div>
@@ -419,6 +452,7 @@
   const app = {
     config: structuredClone(DEFAULT_CONFIG), state: null, events: [], summary: null, precision: null, iterations: [],
     selectedBid: null, live: null, liveEvents: [], liveTimer: null, vizSource: "model",
+    targets: { p: 10, k: 90 }, search: null,
   };
 
   async function api(path, method = "GET", body) {
@@ -462,7 +496,7 @@
   }
 
   // ---------- Данные ----------
-  async function refreshState() { app.state = await api("/simulation/state"); $("#sim-status").textContent = app.state.configured ? "настроена" : "не настроена"; $("#sim-status").className = "status-pill " + (app.state.configured ? "on" : "off"); }
+  async function refreshState() { app.state = await api("/simulation/state"); const el = $("#sim-status"); const on = app.state.configured; el.className = "status-chip " + (on ? "on" : "off"); el.innerHTML = `<span class="dot"></span>${on ? "Модель готова" : "Модель не настроена"}`; }
   async function fetchEvents() { app.events = await api("/timeline"); }
   async function fetchSummary() { try { [app.summary, app.precision] = await Promise.all([api("/summary"), api("/precision")]); } catch (e) { console.warn(e); } }
   async function fetchLive() { app.live = await api("/live/state"); app.liveEvents = await api("/timeline"); }
@@ -521,6 +555,78 @@
       ${app.iterations.length ? `<div class="table-wrap" style="max-height:140px;margin-top:8px"><table class="summary-table"><thead><tr><th>Итерация</th><th>N</th><th>p</th><th>N'</th></tr></thead><tbody>${app.iterations.map((it,i)=>`<tr><td>${i+1}</td><td>${it.n}</td><td>${it.p.toFixed(5)}</td><td>${it.n_next ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
   }
 
+  // ---------- Пороги и автоподбор ----------
+  function readTargets() {
+    const p = Math.min(100, Math.max(0, Number($("#target-p").value) || 0));
+    const k = Math.min(100, Math.max(0, Number($("#target-k").value) || 0));
+    return { p, k };
+  }
+  function saveTargets() {
+    app.targets = readTargets();
+    localStorage.setItem("smo-targets", JSON.stringify(app.targets));
+  }
+  function renderTargets() {
+    const t = readTargets(); const s = app.summary; const el = $("#target-badges");
+    if (!s) { el.innerHTML = `<span class="target-chip">Пороги: P отк ≤ ${t.p}% · K исп ≥ ${t.k}%</span>`; return; }
+    const kmin = s.workers.length ? Math.min(...s.workers.map((w) => w.utilization)) : 0;
+    const okP = s.p_reject <= t.p / 100; const okK = kmin >= t.k / 100;
+    el.innerHTML = `
+      <span class="target-chip ${okP ? "ok" : "bad"}">P отк ${pct(s.p_reject)} ${okP ? "≤" : ">"} ${t.p}% ${okP ? "✓" : "✗"}</span>
+      <span class="target-chip ${okK ? "ok" : "bad"}">K исп ${pct(kmin)} ${okK ? "≥" : "<"} ${t.k}% ${okK ? "✓" : "✗"}</span>`;
+  }
+  async function searchConfigs() {
+    const cfg = readConfigForm(); saveTargets();
+    const t = app.targets;
+    const body = {
+      sources: cfg.sources,
+      buffer_capacities: Array.from(new Set([5, 10, 15, 20, cfg.buffer_capacity])).sort((a, b) => a - b),
+      worker_counts: Array.from(new Set([1, 2, 3, 4, cfg.workers.length])).sort((a, b) => a - b),
+      mean_service_times: Array.from(new Set([1.5, 1.8, 2.0, ...cfg.workers.map((w) => w.mean_service_time)])).sort((a, b) => a - b),
+      target_p_reject: t.p / 100,
+      target_utilization: t.k / 100,
+      max_bids: 3000,
+    };
+    const r = await api("/simulation/search", "POST", body);
+    app.search = r; renderSearchResults();
+    const ok = r.candidates.filter((c) => c.meets_targets).length;
+    toast(`Проверено ${r.evaluated} конфигураций, подошло ${ok}`);
+  }
+  function renderSearchResults() {
+    const r = app.search; const panel = $("#search-panel");
+    if (!r) { panel.classList.add("hidden"); return; }
+    panel.classList.remove("hidden");
+    const ok = r.candidates.filter((c) => c.meets_targets).length;
+    $("#search-info").textContent = `проверено ${r.evaluated} · подошло ${ok}`;
+    $("#search-body").innerHTML = r.candidates.slice(0, 30).map((c, i) => `
+      <tr class="${c.meets_targets ? "best" : ""}">
+        <td>${c.worker_count}</td><td>${c.buffer_capacity}</td><td>${fmt(c.mean_service_time)}</td>
+        <td>${pct(c.p_reject)}</td><td>${pct(c.k_min)}</td><td>${fmt(c.t_total_max)}</td>
+        <td>${c.meets_targets ? "✓" : "✗"}</td>
+        <td><button class="btn small ghost" data-apply-search="${i}">Применить</button></td>
+      </tr>`).join("") || `<tr><td colspan="8"><div class="empty">Подходящих вариантов нет — ослабьте пороги или измените источники.</div></td></tr>`;
+  }
+  async function applySearchCandidate(index) {
+    const c = app.search?.candidates?.[index]; if (!c) return;
+    app.config = {
+      buffer_capacity: c.buffer_capacity,
+      sources: app.config.sources,
+      workers: Array.from({ length: c.worker_count }, (_, i) => ({ worker_id: i + 1, priority: i + 1, mean_service_time: c.mean_service_time })),
+    };
+    renderConfigForm(); await configure(); toast(`Применено: ${c.worker_count} приб., буфер ${c.buffer_capacity}, t=${fmt(c.mean_service_time)} с`);
+  }
+  async function demo50() {
+    app.config = {
+      buffer_capacity: 5,
+      sources: [
+        { name: "agent-1", source_type: "production", interval_min: 1, interval_max: 4 },
+        { name: "agent-2", source_type: "staging", interval_min: 1, interval_max: 4 },
+        { name: "agent-3", source_type: "test", interval_min: 1, interval_max: 4 },
+      ],
+      workers: [{ worker_id: 1, priority: 1, mean_service_time: 2.0 }],
+    };
+    renderConfigForm(); await configure(); toast("Пресет «~50% отказов» применён. Запустите авто-прогон.");
+  }
+
   // ---------- Вкладка «Пошаговый + автоматический» ----------
   function renderModes() {
     const st = app.state; const c = st && st.configured;
@@ -536,7 +642,7 @@
     $("#event-text").textContent = last ? describeEvent(last) : "Примените параметры и нажмите «Шаг» или запустите авто-прогон.";
     $("#event-time").textContent = last ? `t = ${fmt(last.at,3)} с` : "";
     renderCalendar("#events-body", "#events-count", app.events);
-    renderPath(); renderSummaryTables(app.summary);
+    renderPath(); renderSummaryTables(app.summary); renderTargets();
   }
 
   // ---------- Визуализация ----------
@@ -665,6 +771,10 @@
     $("#step-n").addEventListener("click", () => stepMany().catch((e) => toast(e.message, true)));
     $("#run-auto").addEventListener("click", () => runAuto().catch((e) => toast(e.message, true)));
     $("#run-precision").addEventListener("click", () => runPrecision().catch((e) => toast(e.message, true)));
+    $("#demo-50").addEventListener("click", () => demo50().catch((e) => toast(e.message, true)));
+    $("#search-config").addEventListener("click", () => searchConfigs().catch((e) => toast(e.message, true)));
+    $("#search-body").addEventListener("click", (e) => { const b = e.target.closest("[data-apply-search]"); if (b) applySearchCandidate(Number(b.dataset.applySearch)).catch((err) => toast(err.message, true)); });
+    ["#target-p", "#target-k"].forEach((sel) => $(sel).addEventListener("change", saveTargets));
     $("#events-body").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-bid]"); if (!tr) return; app.selectedBid = Number(tr.dataset.bid); renderCalendar("#events-body", "#events-count", app.events); renderPath(); });
     $("#live-refresh").addEventListener("click", () => refreshLiveData().catch((e) => toast(e.message, true)));
     $("#live-reset").addEventListener("click", async () => { try { await api("/reset", "POST"); await refreshLiveData(); toast("Статистика сброшена"); } catch (e) { toast(e.message, true); } });
@@ -674,6 +784,8 @@
   async function boot() {
     bind();
     try { const saved = localStorage.getItem("smo-config"); if (saved) app.config = JSON.parse(saved); } catch (_) {}
+    try { const savedT = localStorage.getItem("smo-targets"); if (savedT) app.targets = JSON.parse(savedT); } catch (_) {}
+    $("#target-p").value = app.targets.p; $("#target-k").value = app.targets.k;
     renderConfigForm();
     try {
       await refreshState();

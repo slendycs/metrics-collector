@@ -4,6 +4,26 @@ import allure
 import pytest
 
 
+def _search_payload(**overrides) -> dict:
+    """Тело запроса автоподбора с одной быстрой комбинацией."""
+    payload = {
+        "sources": [
+            {
+                "name": "src",
+                "source_type": "test",
+                "interval_min": 1.0,
+                "interval_max": 2.0,
+            }
+        ],
+        "buffer_capacities": [5],
+        "worker_counts": [1],
+        "mean_service_times": [1.5],
+        "max_bids": 100,
+    }
+    payload.update(overrides)
+    return payload
+
+
 class TestSimulationRoutes:
     @pytest.mark.integration
     @pytest.mark.asyncio
@@ -278,6 +298,70 @@ class TestSimulationRoutes:
         with allure.step(f"Отправить POST /simulation/steps с count={count}"):
             response = await client.post(
                 "/simulation/steps", json={"count": count}
+            )
+
+        with allure.step("Проверить код 422"):
+            assert response.status_code == 422
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/search подбирает конфигурацию без configure [INTEGRATION]")
+    async def test_search_without_configure(self, client):
+        with allure.step("Отправить POST /simulation/search на свежем приложении"):
+            response = await client.post(
+                "/simulation/search", json=_search_payload()
+            )
+
+        with allure.step("Проверить код и структуру ответа"):
+            assert response.status_code == 200
+            body = response.json()
+            assert body["evaluated"] == 1
+            assert len(body["candidates"]) == 1
+            candidate = body["candidates"][0]
+            assert candidate["worker_count"] == 1
+            assert candidate["buffer_capacity"] == 5
+            assert candidate["mean_service_time"] == pytest.approx(1.5)
+            assert "best" in body
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/search отклоняет пустой список sources [INTEGRATION]")
+    async def test_search_rejects_empty_sources(self, client):
+        with allure.step("Отправить запрос без источников"):
+            response = await client.post(
+                "/simulation/search", json=_search_payload(sources=[])
+            )
+
+        with allure.step("Проверить код 422"):
+            assert response.status_code == 422
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/search отклоняет перевёрнутый интервал источника [INTEGRATION]")
+    async def test_search_rejects_inverted_source_interval(self, client):
+        with allure.step("Отправить источник с interval_min > interval_max"):
+            sources = [
+                {
+                    "name": "src",
+                    "source_type": "test",
+                    "interval_min": 3.0,
+                    "interval_max": 1.0,
+                }
+            ]
+            response = await client.post(
+                "/simulation/search", json=_search_payload(sources=sources)
+            )
+
+        with allure.step("Проверить код 422"):
+            assert response.status_code == 422
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title("POST /simulation/search отклоняет max_bids<100 [INTEGRATION]")
+    async def test_search_rejects_small_max_bids(self, client):
+        with allure.step("Отправить запрос с max_bids=99"):
+            response = await client.post(
+                "/simulation/search", json=_search_payload(max_bids=99)
             )
 
         with allure.step("Проверить код 422"):

@@ -231,6 +231,40 @@ class LiveStateResponse(BaseModel):
     precision: PrecisionResponse
 
 
+class SearchRequest(BaseModel):
+    """Подбор конфигурации под целевые показатели"""
+
+    sources: list[SimulationSourceConfig] = Field(min_length=1)
+    buffer_capacities: list[int] = Field(default=[5, 10, 15, 20], min_length=1)
+    worker_counts: list[int] = Field(default=[1, 2, 3, 4], min_length=1)
+    mean_service_times: list[float] = Field(default=[1.5, 1.8, 2.0], min_length=1)
+    target_p_reject: float = Field(default=0.10, ge=0.0, le=1.0)
+    target_utilization: float = Field(default=0.90, ge=0.0, le=1.0)
+    max_bids: int = Field(default=3000, ge=100, le=100000)
+    seed: int = 2026
+
+
+class SearchCandidate(BaseModel):
+    """Вариант конфигурации, проверенный имитационной моделью"""
+
+    worker_count: int
+    buffer_capacity: int
+    mean_service_time: float
+    p_reject: float
+    k_min: float
+    t_total_max: float
+    t_total_avg: float
+    meets_targets: bool
+
+
+class SearchResponse(BaseModel):
+    """Результаты автоподбора конфигурации"""
+
+    evaluated: int
+    candidates: list[SearchCandidate]
+    best: Optional[SearchCandidate] = None
+
+
 class SimulationRunResponse(BaseModel):
     """Результат автоматического прогона"""
 

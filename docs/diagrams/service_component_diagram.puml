@@ -28,7 +28,7 @@ interface "POST /process" as IProc
 component "Сервис статистики (ОР1, ОД3)\napps/stats: StatsCollector + Simulation" as ST
 interface "POST /intake/take\nPOST /webhooks/reject\nPOST /task-status" as IStat
 interface "GET /summary\nGET /precision\nGET /timeline\nPOST /reset\nGET /live/state" as IRep
-interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/steps\nPOST /simulation/run\nGET /simulation/state" as ISim
+interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/steps\nPOST /simulation/run\nPOST /simulation/search\nGET /simulation/state" as ISim
 component "Веб-интерфейс (СМО UI)\nstatic/index.html: Визуализация,\nПошаговый + автоматический,\nРеальная работа" as UI
 interface "GET /\nGET /ui" as IUI
 

@@ -402,6 +402,7 @@ package "StatisticsService" {
     +step(): SimulationStepResponse
     +steps(request: SimulationStepsRequest): SimulationStepsResponse
     +run(request: SimulationRunRequest): SimulationRunResponse
+    +search(request: SearchRequest): SearchResponse
     +state(): SimulationState
     +reset_simulation(): None
     +live_workers(): LiveWorkersResponse
@@ -511,6 +512,10 @@ package "StatisticsService" {
   class LiveWorkerState <<BaseModel>> { +worker_id: int\n+url: str\n+priority: int\n+status: str\n+current_bid_id: Optional<int>\n+started_at: Optional<str> }
   class LiveWorkersResponse <<BaseModel>> { +available: bool\n+workers: list<LiveWorkerState>\n+error: Optional<str> }
   class LiveStateResponse <<BaseModel>> { +summary: SummaryResponse\n+workers: LiveWorkersResponse\n+buffer_capacity: int\n+in_system: int\n+precision: PrecisionResponse }
+  class SearchRequest <<BaseModel>> { +sources: list<SimulationSourceConfig>\n+buffer_capacities: list<int>\n+worker_counts: list<int>\n+mean_service_times: list<float>\n+target_p_reject: float\n+target_utilization: float\n+max_bids: int\n+seed: int }
+  class SearchCandidate <<BaseModel>> { +worker_count: int\n+buffer_capacity: int\n+mean_service_time: float\n+p_reject: float\n+k_min: float\n+t_total_max: float\n+t_total_avg: float\n+meets_targets: bool }
+  class SearchResponse <<BaseModel>> { +evaluated: int\n+candidates: list<SearchCandidate>\n+best: Optional<SearchCandidate> }
+  class SearchService <<module>> { +search_configs(request: SearchRequest): SearchResponse }
   StatsSettings ..> PrecisionChecker
   StatsSettings ..> Simulation
   StatsApp ..> StatsCollector : Depends(get_collector)
@@ -540,6 +545,11 @@ package "StatisticsService" {
   SimulationStepResponse o-- TimelineEvent
   StatsApp ..> LiveWorkersResponse : GET /live/workers
   StatsApp ..> LiveStateResponse : GET /live/state
+  StatsApp ..> SearchResponse : POST /simulation/search
+  SearchService ..> SearchRequest
+  SearchService ..> SearchResponse
+  SearchService ..> Simulation
+  SearchResponse o-- SearchCandidate
   LiveWorkersResponse o-- LiveWorkerState
   LiveStateResponse o-- SummaryResponse
   LiveStateResponse o-- LiveWorkersResponse

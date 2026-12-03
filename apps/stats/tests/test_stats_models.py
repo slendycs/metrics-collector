@@ -11,6 +11,9 @@ from stats.models import (
     LiveWorkerState,
     PrecisionResponse,
     RejectPayload,
+    SearchCandidate,
+    SearchRequest,
+    SearchResponse,
     SimulationConfig,
     SimulationRunRequest,
     SimulationSourceConfig,
@@ -404,3 +407,173 @@ class TestStatsModels:
             assert state.in_system == 2
             assert state.precision.n_current == 2
             assert state.precision.confidence == pytest.approx(1.643)
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest содержит дефолты подбора конфигурации [UNIT]")
+    def test_search_request_defaults(self):
+        with allure.step("Создать запрос только с обязательным источником"):
+            request = SearchRequest(
+                sources=[
+                    SimulationSourceConfig(
+                        name="src", interval_min=1.0, interval_max=2.0
+                    )
+                ]
+            )
+
+        with allure.step("Проверить значения по умолчанию"):
+            assert request.buffer_capacities == [5, 10, 15, 20]
+            assert request.worker_counts == [1, 2, 3, 4]
+            assert request.mean_service_times == [1.5, 1.8, 2.0]
+            assert request.target_p_reject == pytest.approx(0.10)
+            assert request.target_utilization == pytest.approx(0.90)
+            assert request.max_bids == 3000
+            assert request.seed == 2026
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest принимает max_bids={max_bids} на границе 100..100000 [UNIT]")
+    @pytest.mark.parametrize(
+        "max_bids",
+        [
+            pytest.param(100, id="min"),
+            pytest.param(100000, id="max"),
+        ],
+    )
+    def test_search_request_accepts_max_bids_bounds(self, max_bids):
+        with allure.step(f"Создать запрос с max_bids={max_bids}"):
+            request = SearchRequest(
+                sources=[
+                    SimulationSourceConfig(
+                        name="src", interval_min=1.0, interval_max=2.0
+                    )
+                ],
+                max_bids=max_bids,
+            )
+
+        with allure.step("Проверить значение max_bids"):
+            assert request.max_bids == max_bids
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest отклоняет max_bids={max_bids} вне 100..100000 [UNIT]")
+    @pytest.mark.parametrize(
+        "max_bids",
+        [
+            pytest.param(99, id="below"),
+            pytest.param(100001, id="above"),
+        ],
+    )
+    def test_search_request_rejects_max_bids_out_of_bounds(self, max_bids):
+        with allure.step(f"Попытаться создать запрос с max_bids={max_bids}"):
+            with pytest.raises(ValidationError):
+                SearchRequest(
+                    sources=[
+                        SimulationSourceConfig(
+                            name="src", interval_min=1.0, interval_max=2.0
+                        )
+                    ],
+                    max_bids=max_bids,
+                )
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest принимает {field}={value} на границе [0,1] [UNIT]")
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("target_p_reject", 0.0, id="p-reject-min"),
+            pytest.param("target_p_reject", 1.0, id="p-reject-max"),
+            pytest.param("target_utilization", 0.0, id="utilization-min"),
+            pytest.param("target_utilization", 1.0, id="utilization-max"),
+        ],
+    )
+    def test_search_request_accepts_target_bounds(self, field, value):
+        with allure.step(f"Создать запрос с {field}={value}"):
+            request = SearchRequest(
+                sources=[
+                    SimulationSourceConfig(
+                        name="src", interval_min=1.0, interval_max=2.0
+                    )
+                ],
+                **{field: value},
+            )
+
+        with allure.step("Проверить граничное значение"):
+            assert getattr(request, field) == pytest.approx(value)
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest отклоняет {field}={value} вне [0,1] [UNIT]")
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("target_p_reject", -0.1, id="p-reject-below"),
+            pytest.param("target_p_reject", 1.1, id="p-reject-above"),
+            pytest.param("target_utilization", -0.1, id="utilization-below"),
+            pytest.param("target_utilization", 1.1, id="utilization-above"),
+        ],
+    )
+    def test_search_request_rejects_target_out_of_bounds(self, field, value):
+        with allure.step(f"Попытаться создать запрос с {field}={value}"):
+            with pytest.raises(ValidationError):
+                SearchRequest(
+                    sources=[
+                        SimulationSourceConfig(
+                            name="src", interval_min=1.0, interval_max=2.0
+                        )
+                    ],
+                    **{field: value},
+                )
+
+    @pytest.mark.unit
+    @allure.title("SearchRequest отклоняет пустой список {field} [UNIT]")
+    @pytest.mark.parametrize(
+        "field",
+        ["sources", "buffer_capacities", "worker_counts", "mean_service_times"],
+    )
+    def test_search_request_rejects_empty_lists(self, field):
+        with allure.step(f"Собрать запрос с пустым {field}"):
+            payload = {
+                "sources": [
+                    SimulationSourceConfig(
+                        name="src", interval_min=1.0, interval_max=2.0
+                    )
+                ]
+            }
+            payload[field] = []
+
+        with allure.step("Провалидировать запрос"):
+            with pytest.raises(ValidationError):
+                SearchRequest(**payload)
+
+    @pytest.mark.unit
+    @allure.title("SearchResponse по умолчанию не содержит лучшей конфигурации [UNIT]")
+    def test_search_response_best_defaults_none(self):
+        with allure.step("Создать ответ без кандидатов и без best"):
+            response = SearchResponse(evaluated=0, candidates=[])
+
+        with allure.step("Проверить пустой результат"):
+            assert response.evaluated == 0
+            assert response.candidates == []
+            assert response.best is None
+
+    @pytest.mark.unit
+    @allure.title("SearchCandidate хранит поля проверенной конфигурации [UNIT]")
+    def test_search_candidate_fields(self):
+        with allure.step("Создать кандидата с заданными полями"):
+            candidate = SearchCandidate(
+                worker_count=2,
+                buffer_capacity=10,
+                mean_service_time=1.8,
+                p_reject=0.05,
+                k_min=0.92,
+                t_total_max=3.1,
+                t_total_avg=2.4,
+                meets_targets=True,
+            )
+
+        with allure.step("Проверить значения полей"):
+            assert candidate.worker_count == 2
+            assert candidate.buffer_capacity == 10
+            assert candidate.mean_service_time == pytest.approx(1.8)
+            assert candidate.p_reject == pytest.approx(0.05)
+            assert candidate.k_min == pytest.approx(0.92)
+            assert candidate.t_total_max == pytest.approx(3.1)
+            assert candidate.t_total_avg == pytest.approx(2.4)
+            assert candidate.meets_targets is True

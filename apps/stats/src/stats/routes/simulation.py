@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from stats.collector import StatsCollector
 from stats.config import get_collector, get_simulation
 from stats.models import (
+    SearchRequest,
+    SearchResponse,
     SimulationConfig,
     SimulationRunRequest,
     SimulationRunResponse,
@@ -11,6 +13,7 @@ from stats.models import (
     SimulationStepsRequest,
     SimulationStepsResponse,
 )
+from stats.search import search_configs
 from stats.simulation import Simulation
 
 simulation_router = APIRouter(tags=['Simulation modes'])
@@ -108,6 +111,16 @@ async def state(
 ) -> SimulationState:
     """Текущее состояние системы для пошагового режима"""
     return simulation.state()
+
+
+@simulation_router.post(
+    '/simulation/search',
+    response_model=SearchResponse,
+    status_code=200,
+)
+def search(request: SearchRequest) -> SearchResponse:
+    """Подбирает конфигурацию под целевые P_отк и K_исп"""
+    return search_configs(request)
 
 
 @simulation_router.post('/simulation/reset', status_code=200)

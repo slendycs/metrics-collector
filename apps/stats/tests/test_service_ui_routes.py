@@ -24,6 +24,15 @@ class TestServiceUiRoutes:
             assert 'id="n-buffer"' in body
             assert "d-arrow" in body
 
+        with allure.step("Проверить маркеры подбора конфигурации и статуса"):
+            assert 'id="target-p"' in body
+            assert 'id="target-k"' in body
+            assert 'id="demo-50"' in body
+            assert 'id="search-config"' in body
+            assert 'id="search-panel"' in body
+            assert 'id="target-badges"' in body
+            assert "status-chip" in body
+
     @pytest.mark.integration
     @pytest.mark.asyncio
     @allure.title("GET / и GET /ui отдают один и тот же интерфейс [INTEGRATION]")
