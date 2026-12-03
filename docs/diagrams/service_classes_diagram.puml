@@ -374,78 +374,151 @@ package "WorkerService" {
 }
 
 package "StatisticsService" {
-  class StatsSettings <<BaseSettings>> { +confidence_t: float\n+rel_precision: float }
+  class StatsSettings <<BaseSettings>> {
+    +log_level: LogLevel
+    +uvicorn_host: str
+    +uvicorn_port: int
+    +precision_confidence: float
+    +precision_delta: float
+    +default_buffer_capacity: int
+  }
   class StatsApp <<FastAPI>> {
-    +on_put(result: PutResultDTO, c: StatsCollector): None
-    +on_reject(event: RejectEvent, c: StatsCollector): None
-    +on_task_status(event: TaskStatusEvent, c: StatsCollector): None
-    +summary(c: StatsCollector): Summary
-    +precision(c: StatsCollector): PrecisionReport
-    +timeline(c: StatsCollector): list<TimelineEvent>
-    +reset(c: StatsCollector): None
+    +intake_take(put: PutResultDTO): None
+    +reject_webhook(payload: RejectPayload): None
+    +task_status(payload: TaskStatusPayload): None
+    +timeline(): list<TimelineEvent>
+    +summary(): SummaryResponse
+    +precision(): PrecisionResponse
+    +reset(): None
+    +configure(config: SimulationConfig): SimulationState
+    +step(): SimulationStepResponse
+    +run(request: SimulationRunRequest): SimulationRunResponse
+    +state(): SimulationState
+    +reset_simulation(): None
+    +health(): int
   }
   class StatsCollector {
     -_sources: dict<str, SourceStats>
     -_workers: dict<int, WorkerStats>
-    -_seq_by_bid: dict<int, int>
-    -_timeline: EventLog
-    -_precision: PrecisionChecker
-    -_t_start: datetime
-    -_t_end: datetime
-    +on_put(result: PutResultDTO): None
-    +on_reject(event: RejectEvent): None
-    +on_taken(event: TaskStatusEvent): None
-    +on_done(event: TaskStatusEvent): None
-    +mark_start(at: datetime): None
-    +mark_end(at: datetime): None
-    +total_time(): float
-    +summary(): Summary
-    +precision(): PrecisionReport
+    -_events: EventLog
+    -_checker: PrecisionChecker
+    -_started_at: Optional<float>
+    -_ended_at: Optional<float>
+    +record_intake(bid_id, seq, source_name, source_type, accepted, slot, at): None
+    +record_tech_reject(bid_id, source_name, source_type, at): None
+    +record_taken(bid_id, source_name, source_type, worker_id, slot, wait, at): None
+    +record_done(bid_id, source_name, source_type, worker_id, service, at): None
+    +summary(): SummaryResponse
+    +precision(): PrecisionResponse
+    +timeline(): list<TimelineEvent>
     +reset(): None
-    -_seq_of(bid_id: int, known: Optional<int>): int
+    +generated_by_source(): dict<str, int>
+    +rejected_by_source(): dict<str, int>
+    +generated: int
+    +rejected: int
+    +p_reject: float
+    +total_time: float
   }
-  class SourceStats {
-    -_generated: int
-    -_rejected: int
-    -_wait: RunningStat
-    -_service: RunningStat
-    +add_new(): None
-    +add_reject(): None
-    +add_wait(t: float): None
-    +add_service(t: float): None
-    +row(source_name: str, source_type: str): SourceRow
+  class SourceStats <<dataclass>> {
+    +name: str
+    +source_type: ServerTypes
+    +generated: int
+    +rejected: int
+    +served: int
+    +wait: RunningStat
+    +service: RunningStat
+    +p_reject: float
+    +t_total: float
   }
-  class WorkerStats { +worker_id: int\n-_busy_time: float\n+add_busy(t_service: float): None\n+row(total_time: float): WorkerRow }
-  class RunningStat { -_n: int\n-_mean: float\n-_m2: float\n+add(x: float): None\n+mean(): float\n+variance(): float }
+  class WorkerStats <<dataclass>> {
+    +worker_id: int
+    +busy_time: float
+    +served: int
+  }
+  class RunningStat {
+    -_count: int
+    -_mean: float
+    -_m2: float
+    +add(value: float): None
+    +count: int
+    +mean: float
+    +variance: float
+    +clear(): None
+  }
   class EventLog { -_events: list<TimelineEvent>\n+append(ev: TimelineEvent): None\n+all(): list<TimelineEvent>\n+clear(): None }
-  class PrecisionChecker { -_t: float\n-_delta: float\n+required_n(p_reject: float): int\n+check(generated: int, p_reject: float): PrecisionReport }
-  class RejectEvent <<BaseModel>> { +bid: BidDTO\n+seq: Optional<int> }
-  class TaskStatusEvent <<BaseModel>> { +bid: BidDTO\n+status: str\n+worker_id: int\n+slot: Optional<int>\n+duration: float\n+at: datetime }
-  class TimelineEvent <<dataclass>> { +at: datetime\n+kind: str\n+source_name: str\n+source_type: str\n+bid_id: int\n+seq: int\n+slot: Optional<int>\n+worker_id: Optional<int> }
-  class SourceRow <<dataclass>> { +source_name: str\n+source_type: str\n+generated: int\n+p_reject: float\n+t_total: float\n+t_wait: float\n+t_service: float\n+d_wait: float\n+d_service: float }
-  class WorkerRow <<dataclass>> { +worker_id: int\n+utilization: float }
-  class Summary <<dataclass>> { +sources: list<SourceRow>\n+workers: list<WorkerRow>\n+total_time: float }
-  class PrecisionReport <<dataclass>> { +required_n: int\n+generated: int\n+reached: bool }
+  class PrecisionChecker {
+    -_confidence: float
+    -_delta: float
+    +required_n(p: float): Optional<int>
+    +is_precise(previous_p: float, current_p: float): bool
+    +confidence: float
+    +delta: float
+  }
+  class Simulation {
+    -_config: Optional<SimulationConfig>
+    -_collector: StatsCollector
+    -_heap: list<tuple>
+    -_buffer: dict<int, _SimBid>
+    -_workers: list<_SimWorker>
+    -_now: float
+    -_generated: int
+    -_next_bid_id: int
+    -_finished: bool
+    +configure(config: SimulationConfig): None
+    +reset(): None
+    +step(): SimulationStepResponse
+    +run(max_bids: Optional<int>, max_time: Optional<float>): None
+    +run_until_precise(max_iterations: int, start_n: int): list<SimulationIteration>
+    +state(): SimulationState
+    -_handle_arrival(index: int): None
+    -_handle_complete(worker_id: int): None
+    -_dispatch(): None
+    -_pick_bid(): _SimBid
+    -_first_free_slot(): int
+    -_first_idle_worker(): Optional<_SimWorker>
+    -_schedule_next(index: int): None
+  }
+  class SimulationConfig <<BaseModel>> { +sources: list<SimulationSourceConfig>\n+workers: list<SimulationWorkerConfig>\n+buffer_capacity: int }
+  class SimulationSourceConfig <<BaseModel>> { +name: str\n+source_type: ServerTypes\n+interval_min: float\n+interval_max: float }
+  class SimulationWorkerConfig <<BaseModel>> { +worker_id: int\n+priority: int\n+mean_service_time: float }
+  class RejectPayload <<BaseModel>> { +bid: WorkerBidDTO }
+  class TaskStatusPayload <<BaseModel>> { +bid: WorkerBidDTO\n+status: str\n+worker_id: int\n+slot: Optional<int>\n+duration: float\n+at: datetime }
+  class TimelineEvent <<BaseModel>> { +at: float\n+kind: EventKind\n+source_name: str\n+source_type: ServerTypes\n+bid_id: int\n+seq: Optional<int>\n+slot: Optional<int>\n+worker_id: Optional<int>\n+value: Optional<float> }
+  class SourceSummary <<BaseModel>> { +name: str\n+source_type: ServerTypes\n+generated: int\n+rejected: int\n+served: int\n+p_reject: float\n+t_wait: float\n+t_service: float\n+t_total: float\n+d_wait: float\n+d_service: float }
+  class WorkerSummary <<BaseModel>> { +worker_id: int\n+served: int\n+busy_time: float\n+utilization: float }
+  class SummaryResponse <<BaseModel>> { +total_time: float\n+generated: int\n+rejected: int\n+p_reject: float\n+sources: list<SourceSummary>\n+workers: list<WorkerSummary> }
+  class PrecisionResponse <<BaseModel>> { +n_current: int\n+p_current: float\n+n_required: Optional<int>\n+confidence: float\n+delta: float }
+  class SimulationState <<BaseModel>> { +configured: bool\n+finished: bool\n+now: float\n+generated: int\n+rejected: int\n+p_reject: float\n+buffer_capacity: int\n+buffer: list<int>\n+workers: list<WorkerState> }
+  class SimulationStepResponse <<BaseModel>> { +event: Optional<TimelineEvent>\n+state: SimulationState }
+  class SimulationRunResponse <<BaseModel>> { +summary: SummaryResponse\n+iterations: list<SimulationIteration> }
+  class SimulationIteration <<BaseModel>> { +n: int\n+p: float\n+n_next: Optional<int> }
   StatsSettings ..> PrecisionChecker
+  StatsSettings ..> Simulation
   StatsApp ..> StatsCollector : Depends(get_collector)
+  StatsApp ..> Simulation : Depends(get_simulation)
   StatsApp ..> PutResultDTO : POST /intake/take
-  StatsApp ..> RejectEvent
-  StatsApp ..> TaskStatusEvent
+  StatsApp ..> RejectPayload : POST /webhooks/reject
+  StatsApp ..> TaskStatusPayload : POST /task-status
+  StatsApp ..> SimulationConfig : POST /simulation/configure
+  StatsApp ..> SummaryResponse : GET /summary
+  StatsApp ..> PrecisionResponse : GET /precision
   StatsCollector o-- "0..*" SourceStats : _sources
   StatsCollector o-- "0..*" WorkerStats : _workers
-  StatsCollector *-- EventLog : _timeline
-  StatsCollector *-- PrecisionChecker : _precision
-  StatsCollector ..> Summary
-  StatsCollector ..> PrecisionReport
+  StatsCollector *-- EventLog : _events
+  StatsCollector *-- PrecisionChecker : _checker
+  StatsCollector ..> SummaryResponse
+  StatsCollector ..> PrecisionResponse
   SourceStats *-- RunningStat : _wait, _service
-  SourceStats ..> SourceRow
-  WorkerStats ..> WorkerRow
-  EventLog o-- TimelineEvent
-  Summary o-- SourceRow
-  Summary o-- WorkerRow
-  PrecisionChecker ..> PrecisionReport
-  RejectEvent --> BidDTO
-  TaskStatusEvent --> BidDTO
+  SourceStats ..> SourceSummary
+  WorkerStats ..> WorkerSummary
+  Simulation ..> SimulationConfig
+  Simulation --> StatsCollector : _collector
+  SummaryResponse o-- SourceSummary
+  SummaryResponse o-- WorkerSummary
+  SimulationRunResponse o-- SummaryResponse
+  SimulationRunResponse o-- SimulationIteration
+  SimulationStepResponse o-- SimulationState
+  SimulationStepResponse o-- TimelineEvent
   ReceptionStatsClient ..> StatsApp : POST /intake/take
   DispatcherStatsClient ..> StatsApp : POST /task-status, /webhooks/reject
 }

@@ -25,9 +25,10 @@ package "Пул воркеров (ПЗ1)" {
 }
 interface "POST /process" as IProc
 
-component "Сервис статистики (ОР1, ОД3)" as ST
+component "Сервис статистики (ОР1, ОД3)\napps/stats: StatsCollector + Simulation" as ST
 interface "POST /intake/take\nPOST /webhooks/reject\nPOST /task-status" as IStat
-interface "GET /summary\nGET /precision\nGET /timeline" as IRep
+interface "GET /summary\nGET /precision\nGET /timeline\nPOST /reset" as IRep
+interface "POST /simulation/configure\nPOST /simulation/step\nPOST /simulation/run\nGET /simulation/state" as ISim
 
 database "InfluxDB\nline protocol / HTTP API v2" as TSDB
 cloud "PagerDuty\nEvents API v2" as PD
@@ -74,6 +75,8 @@ DV -( IStat
 IStat - ST
 ST - IRep
 OP -( IRep
+ST - ISim
+OP -( ISim
 
 note bottom of BUF
   Буфер подключается через DI:

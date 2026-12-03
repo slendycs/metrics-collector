@@ -1,0 +1,74 @@
+@startuml service_flowchart
+title Flowchart с дорожками — Сервис сбора метрик (вариант 27: ИБ ИЗ2 ПЗ1 Д1ОЗ3 Д1ОО5 Д2П1 Д2Б4 ОР1 ОД3)
+
+|#D5E8D4|Агент (источник, ИБ/ИЗ2)|
+start
+:collect(): сформировать пакет метрик\n(server_name, server_type, seq, metrics);
+:sleep ~ uniform(timeout_min, timeout_max);
+:POST /collect (ServerStatsDTO);
+
+|#DAE8FC|ДП — Сервис приёма|
+:принять ServerStatsDTO;
+:bid = Bid(source_name, source_type,\ntime_in = now, stats);
+:put(bid, seq) — Redis + Lua put_bid;
+
+if (есть свободное место?) then (да, Д1ОЗ3)
+  :записать на первое свободное\nместо от начала, без сдвига;
+  :INCR buffer:bid_id;
+  :PUBLISH buffer_updated;
+  :ответ PutResult(accepted = true, slot, bid_id, seq);
+else (нет, Д1ОО5)
+  :отказать новой заявке;\nбуфер не менять, выбивания нет;
+  :ответ PutResult(accepted = false, bid_id, seq);
+endif
+:POST /intake/take в сервис статистики;
+
+|#FFF2CC|ДВ — Сервис управления воркерами|
+:триггер: buffer_updated /\nрегистрация воркера / /update-status / watchdog;
+:lock: _try_dispatch();
+while (есть свободный воркер\nи непустой буфер?) is (да, Д2П1/Д2Б4)
+  :выбрать заявку: приоритет источника,\nпри равных — последняя (max id), Д2Б4;
+  :выбрать прибор: первый свободный\nпо priority, Д2П1;
+  :POST /process (WorkerBidDTO);
+  if (воркер ответил 202?) then (да)
+    :worker.status = BUSY,\ncurrent_bid, current_slot, started_at;
+    :POST /task-status(bid, taken, t_ож);
+  else (409 / недоступен)
+    :requeue(bid) — сохранить id и t_in;
+    if (буфер полон?) then (да)
+      :POST /webhooks/reject — техпотеря;
+      :worker.status = UNAVAILABLE;
+    else (нет)
+      :заявка снова в буфере;
+    endif
+  endif
+endwhile (нет)
+
+|#F8CECC|Воркер (прибор, ПЗ1)|
+:POST /process (WorkerBidDTO);
+if (воркер занят?) then (да)
+  :409 Conflict;
+else (нет, 202 Accepted)
+  :запустить фоновую обработку\n(ServiceMode: emulated/hybrid/real);
+  :t_обсл ~ Exp(1/mean_service_time), ПЗ1;
+  :write метрик в InfluxDB;
+  :AnomalyDetector.check();
+  if (аномалия?) then (да)
+    :create_incident → PagerDuty (Events API v2);
+  endif
+  :POST /update-status(IDLE, task_id, t_service);
+endif
+
+|#E1D5E7|Сервис статистики|
+:POST /intake/take / /task-status / /webhooks/reject;
+:record_intake / record_taken / record_done;
+:обновить SourceStats (n, m), RunningStat (T_ож, T_обсл),\nWorkerStats (busy_time);
+:EventLog — календарь событий (ОД1/ОД3);
+if (режим?) then (пошаговый)
+  :GET /timeline, /simulation/state;\nкалендарь событий и состояние системы;
+else (автоматический)
+  :GET /summary — таблицы ОР1;
+  :GET /precision — N = t²(1−p)/(pδ²),\nитерации до δ = 0,1;
+endif
+stop
+@enduml

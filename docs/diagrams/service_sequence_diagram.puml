@@ -145,7 +145,7 @@ DV -> DV : on_worker_free() — сверка task_id, bid = worker.current_bid
 note over DV : запоздавший ответ со старым task_id игнорируется
 DV -> DV : worker.status = IDLE, current_bid = None, started_at = None
 DV ->> ST : POST /task-status(bid, done, worker_id, slot, t_обсл = t_service, at)
-note over ST : add_wait, add_service, add_busy, mark_end(at)
+note over ST : record_taken/record_done: wait.add, service.add,\nworker.busy_time += t_service, mark(at), событие в EventLog
 DV --> W : 200 OK
 DV -> DV : _try_dispatch()
 note over DV,BUF : заявка, ждавшая в буфере, уходит на освободившегося воркера
@@ -168,7 +168,27 @@ OP -> ST : GET /summary
 ST --> OP : Summary (таблица 1 по источникам, таблица 2 по воркерам, total_time)
 note over ST : total_time = mark_end − mark_start — общее время реализации для K_исп
 OP -> ST : GET /precision
-ST --> OP : PrecisionReport(required_n, generated, reached)
+ST --> OP : PrecisionResponse(n_current, p_current, n_required, confidence, delta)
 OP -> ST : GET /timeline
 ST --> OP : list<TimelineEvent> (at, kind, source_name, seq, bid_id, slot, worker_id)
+
+== Пошаговый и автоматический режимы (встроенная модель) ==
+OP -> ST : POST /simulation/configure(SimulationConfig)
+note over ST : sources (ИБ, ИЗ2), workers (ПЗ1, Д2П1), buffer_capacity (Д1ОЗ3/Д1ОО5)
+ST --> OP : SimulationState
+
+alt Ручной режим (ОД1: календарь событий)
+  loop на каждое особое событие
+    OP -> ST : POST /simulation/step
+    ST -> ST : Simulation.step() — arrival или complete\n(Д2Б4 выбор заявки, Д2П1 выбор прибора)
+    ST --> OP : SimulationStepResponse(event, state)
+    note over OP : состояние источников, буфера, приборов, % отказа
+  end
+else Автоматический режим (ОР1: сводная таблица)
+  OP -> ST : POST /simulation/run(until_precision=true)
+  loop итерации до точности δ=0,1
+    ST -> ST : run(max_bids=N) → p → N' = t²(1−p)/(pδ²)
+  end
+  ST --> OP : SimulationRunResponse(summary, iterations)
+end
 @enduml
