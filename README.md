@@ -152,6 +152,12 @@ docker compose logs --tail=100 dispatcher worker intake
    `REDIS_URL`.
 5. **Воркер не стартовал из-за внешней зависимости** (например, InfluxDB) —
    воркер больше не ждёт `influxdb` при запуске и переживает недоступность БД.
+6. **`Failed to send task status to stats: All connection attempts failed`** —
+   ДВ в контейнере смотрит на `127.0.0.1:7000` вместо `stats:7000`.
+   В `docker-compose.yml` у `dispatcher` должно быть
+   `STATS_SERVER_URL=http://stats:7000` (без подстановки из `.env`),
+   и контейнер `stats` должен быть запущен. Проверка:
+   `docker compose exec dispatcher python -c "import urllib.request; print(urllib.request.urlopen('http://stats:7000/health', timeout=3).status)"`.
 
 ## Отчёт
 
