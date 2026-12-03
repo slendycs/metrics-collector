@@ -224,6 +224,11 @@ class StatsCollector:
         """Календарь событий (ОД3)"""
         return self._events.all()
 
+    @property
+    def last_event(self) -> Optional[TimelineEvent]:
+        """Последнее зафиксированное событие"""
+        return self._events.last()
+
     def reset(self) -> None:
         """Полностью очищает накопленную статистику"""
         self._sources.clear()

@@ -67,7 +67,6 @@ class Simulation:
         self._order = 0
         self._buffer: dict[int, _SimBid] = {}
         self._workers: list[_SimWorker] = []
-        self._source_next: list[float] = []
         self._now = 0.0
         self._next_bid_id = 1
         self._generated = 0
@@ -259,7 +258,7 @@ class Simulation:
             )
             self._dispatch()
 
-        self._last_event = self._collector.timeline()[-1]
+        self._last_event = self._collector.last_event
         self._schedule_next(index)
 
     def _handle_complete(self, worker_id: int) -> None:
@@ -278,7 +277,7 @@ class Simulation:
             )
         worker.busy = False
         worker.current = None
-        self._last_event = self._collector.timeline()[-1]
+        self._last_event = self._collector.last_event
         self._dispatch()
 
     def _dispatch(self) -> None:

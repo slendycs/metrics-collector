@@ -23,7 +23,7 @@ class RunningStat:
 
     @property
     def variance(self) -> float:
-        """Выборочная дисперсия (делится на n)"""
+        """Дисперсия генеральной совокупности (делится на n)"""
         return self._m2 / self._count if self._count else 0.0
 
     def clear(self) -> None:

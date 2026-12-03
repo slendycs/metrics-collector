@@ -1,0 +1,268 @@
+import allure
+import pytest
+from pydantic import ValidationError
+
+from models import ServerTypes
+from stats.models import (
+    EventKind,
+    RejectPayload,
+    SimulationConfig,
+    SimulationRunRequest,
+    SimulationSourceConfig,
+    SimulationWorkerConfig,
+    TaskStatusPayload,
+)
+
+
+class TestStatsModels:
+    @pytest.mark.unit
+    @allure.title("EventKind содержит все типы событий календаря [UNIT]")
+    def test_event_kind_values(self):
+        with allure.step("Сравнить значения EventKind"):
+            assert [kind.value for kind in EventKind] == [
+                "stored",
+                "buffer_reject",
+                "tech_reject",
+                "taken",
+                "done",
+            ]
+
+    @pytest.mark.unit
+    @allure.title("SimulationSourceConfig по умолчанию имеет тип test [UNIT]")
+    def test_source_config_default_type(self):
+        with allure.step("Создать конфигурацию источника без source_type"):
+            config = SimulationSourceConfig(
+                name="src", interval_min=1.0, interval_max=2.0
+            )
+
+        with allure.step("Проверить тип по умолчанию и интервалы"):
+            assert config.source_type is ServerTypes.TEST
+            assert config.interval_min == pytest.approx(1.0)
+            assert config.interval_max == pytest.approx(2.0)
+
+    @pytest.mark.unit
+    @allure.title("SimulationSourceConfig допускает interval_min == interval_max [UNIT]")
+    def test_source_config_allows_equal_intervals(self):
+        with allure.step("Создать источник с равными границами интервала"):
+            config = SimulationSourceConfig(
+                name="src", interval_min=2.0, interval_max=2.0
+            )
+
+        with allure.step("Проверить границы интервала"):
+            assert config.interval_min == pytest.approx(2.0)
+            assert config.interval_max == pytest.approx(2.0)
+
+    @pytest.mark.unit
+    @allure.title("SimulationSourceConfig отклоняет interval_min > interval_max [UNIT]")
+    def test_source_config_rejects_inverted_intervals(self):
+        with allure.step("Попытаться создать источник с перевёрнутым интервалом"):
+            with pytest.raises(ValidationError):
+                SimulationSourceConfig(
+                    name="src", interval_min=3.0, interval_max=1.0
+                )
+
+    @pytest.mark.unit
+    @allure.title("SimulationSourceConfig отклоняет неположительные интервалы [UNIT]")
+    @pytest.mark.parametrize(
+        ("interval_min", "interval_max"),
+        [
+            pytest.param(0.0, 1.0, id="min-zero"),
+            pytest.param(-1.0, 1.0, id="min-negative"),
+            pytest.param(1.0, 0.0, id="max-zero"),
+        ],
+    )
+    def test_source_config_rejects_non_positive_intervals(
+        self, interval_min, interval_max
+    ):
+        with allure.step("Попытаться создать источник с неположительным интервалом"):
+            with pytest.raises(ValidationError):
+                SimulationSourceConfig(
+                    name="src",
+                    interval_min=interval_min,
+                    interval_max=interval_max,
+                )
+
+    @pytest.mark.unit
+    @allure.title("SimulationWorkerConfig отклоняет worker_id и priority меньше 1 [UNIT]")
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("worker_id", 0, id="worker-id-zero"),
+            pytest.param("priority", 0, id="priority-zero"),
+        ],
+    )
+    def test_worker_config_rejects_small_ids(self, field, value):
+        with allure.step(f"Попытаться создать прибор с {field}={value}"):
+            kwargs = {
+                "worker_id": 1,
+                "priority": 1,
+                "mean_service_time": 1.0,
+            }
+            kwargs[field] = value
+            with pytest.raises(ValidationError):
+                SimulationWorkerConfig(**kwargs)
+
+    @pytest.mark.unit
+    @allure.title("SimulationWorkerConfig отклоняет mean_service_time<=0 [UNIT]")
+    @pytest.mark.parametrize(
+        "mean_service_time",
+        [
+            pytest.param(0.0, id="zero"),
+            pytest.param(-1.0, id="negative"),
+        ],
+    )
+    def test_worker_config_rejects_non_positive_service_time(
+        self, mean_service_time
+    ):
+        with allure.step("Попытаться создать прибор с неположительным временем"):
+            with pytest.raises(ValidationError):
+                SimulationWorkerConfig(
+                    worker_id=1,
+                    priority=1,
+                    mean_service_time=mean_service_time,
+                )
+
+    @pytest.mark.unit
+    @allure.title("SimulationConfig отклоняет buffer_capacity<1 [UNIT]")
+    def test_simulation_config_rejects_small_buffer(self):
+        with allure.step("Попытаться создать конфигурацию с буфером 0"):
+            with pytest.raises(ValidationError):
+                SimulationConfig(
+                    sources=[
+                        SimulationSourceConfig(
+                            name="src", interval_min=1.0, interval_max=2.0
+                        )
+                    ],
+                    workers=[
+                        SimulationWorkerConfig(
+                            worker_id=1, priority=1, mean_service_time=1.0
+                        )
+                    ],
+                    buffer_capacity=0,
+                )
+
+    @pytest.mark.unit
+    @allure.title("SimulationConfig требует хотя бы один источник и прибор [UNIT]")
+    @pytest.mark.parametrize(
+        ("sources", "workers"),
+        [
+            pytest.param([], [
+                SimulationWorkerConfig(
+                    worker_id=1, priority=1, mean_service_time=1.0
+                )
+            ], id="no-sources"),
+            pytest.param([
+                SimulationSourceConfig(
+                    name="src", interval_min=1.0, interval_max=2.0
+                )
+            ], [], id="no-workers"),
+        ],
+    )
+    def test_simulation_config_requires_members(self, sources, workers):
+        with allure.step("Попытаться создать конфигурацию с пустым списком"):
+            with pytest.raises(ValidationError):
+                SimulationConfig(
+                    sources=sources,
+                    workers=workers,
+                    buffer_capacity=2,
+                )
+
+    @pytest.mark.unit
+    @allure.title("TaskStatusPayload отклоняет worker_id<1 и отрицательный duration [UNIT]")
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("worker_id", 0, id="worker-id-zero"),
+            pytest.param("duration", -0.5, id="negative-duration"),
+        ],
+    )
+    def test_task_status_payload_validates_numbers(
+        self, worker_bid_payload, field, value
+    ):
+        with allure.step(f"Собрать payload с {field}={value}"):
+            payload = {
+                "bid": worker_bid_payload,
+                "status": "taken",
+                "worker_id": 1,
+                "slot": 0,
+                "duration": 1.0,
+                "at": "2026-01-01T12:00:01",
+            }
+            payload[field] = value
+
+        with allure.step("Провалидировать payload"):
+            with pytest.raises(ValidationError):
+                TaskStatusPayload.model_validate(payload)
+
+    @pytest.mark.unit
+    @allure.title("TaskStatusPayload принимает duration=0 и slot=None [UNIT]")
+    def test_task_status_payload_accepts_zero_duration(
+        self, worker_bid_payload
+    ):
+        with allure.step("Собрать минимально валидный payload"):
+            payload = {
+                "bid": worker_bid_payload,
+                "status": "done",
+                "worker_id": 1,
+                "duration": 0.0,
+                "at": "2026-01-01T12:00:01",
+            }
+
+        with allure.step("Провалидировать payload"):
+            parsed = TaskStatusPayload.model_validate(payload)
+
+        with allure.step("Проверить поля"):
+            assert parsed.duration == pytest.approx(0.0)
+            assert parsed.slot is None
+            assert parsed.worker_id == 1
+
+    @pytest.mark.unit
+    @allure.title("SimulationRunRequest имеет дефолты и границы max_iterations [UNIT]")
+    def test_run_request_defaults(self):
+        with allure.step("Создать запрос прогона без аргументов"):
+            request = SimulationRunRequest()
+
+        with allure.step("Проверить значения по умолчанию"):
+            assert request.max_bids is None
+            assert request.max_time is None
+            assert request.until_precision is False
+            assert request.max_iterations == 20
+
+    @pytest.mark.unit
+    @allure.title("SimulationRunRequest отклоняет max_iterations вне 1..100 [UNIT]")
+    @pytest.mark.parametrize(
+        "max_iterations",
+        [
+            pytest.param(0, id="zero"),
+            pytest.param(101, id="too-big"),
+        ],
+    )
+    def test_run_request_rejects_bad_iterations(self, max_iterations):
+        with allure.step(f"Попытаться создать запрос с max_iterations={max_iterations}"):
+            with pytest.raises(ValidationError):
+                SimulationRunRequest(max_iterations=max_iterations)
+
+    @pytest.mark.unit
+    @allure.title("SimulationRunRequest отклоняет неположительные лимиты [UNIT]")
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("max_bids", 0, id="bids-zero"),
+            pytest.param("max_time", 0.0, id="time-zero"),
+        ],
+    )
+    def test_run_request_rejects_non_positive_limits(self, field, value):
+        with allure.step(f"Попытаться создать запрос с {field}={value}"):
+            with pytest.raises(ValidationError):
+                SimulationRunRequest(**{field: value})
+
+    @pytest.mark.unit
+    @allure.title("RejectPayload оборачивает WorkerBidDTO [UNIT]")
+    def test_reject_payload_wraps_bid(self, worker_bid_payload):
+        with allure.step("Провалидировать payload технической потери"):
+            payload = RejectPayload.model_validate({"bid": worker_bid_payload})
+
+        with allure.step("Проверить вложенную заявку"):
+            assert payload.bid.id == 42
+            assert payload.bid.source_name == "agent-1"
+            assert payload.bid.source_type is ServerTypes.TEST
