@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends, HTTPException
+
+from stats.collector import StatsCollector
+from stats.config import get_collector, get_simulation
+from stats.models import (
+    SimulationConfig,
+    SimulationRunRequest,
+    SimulationRunResponse,
+    SimulationState,
+    SimulationStepResponse,
+)
+from stats.simulation import Simulation
+
+simulation_router = APIRouter(tags=['Simulation modes'])
+
+
+@simulation_router.post(
+    '/simulation/configure',
+    response_model=SimulationState,
+    status_code=200,
+)
+async def configure(
+    config: SimulationConfig,
+    simulation: Simulation = Depends(get_simulation),
+) -> SimulationState:
+    """Вручную задаёт параметры модели (источники, приборы, буфер)"""
+    simulation.configure(config)
+    return simulation.state()
+
+
+@simulation_router.post(
+    '/simulation/step',
+    response_model=SimulationStepResponse,
+    status_code=200,
+)
+async def step(
+    simulation: Simulation = Depends(get_simulation),
+) -> SimulationStepResponse:
+    """Ручной режим: один шаг — одно особое событие"""
+    if not simulation.configured:
+        raise HTTPException(409, 'Simulation is not configured')
+    return simulation.step()
+
+
+@simulation_router.post(
+    '/simulation/run',
+    response_model=SimulationRunResponse,
+    status_code=200,
+)
+async def run(
+    request: SimulationRunRequest,
+    simulation: Simulation = Depends(get_simulation),
+    collector: StatsCollector = Depends(get_collector),
+) -> SimulationRunResponse:
+    """Автоматический режим: прогон модели до лимита или до точности"""
+    if not simulation.configured:
+        raise HTTPException(409, 'Simulation is not configured')
+
+    if request.until_precision:
+        iterations = simulation.run_until_precise(
+            max_iterations=request.max_iterations
+        )
+    else:
+        simulation.run(max_bids=request.max_bids, max_time=request.max_time)
+        iterations = []
+
+    return SimulationRunResponse(
+        summary=collector.summary(),
+        iterations=iterations,
+    )
+
+
+@simulation_router.get(
+    '/simulation/state',
+    response_model=SimulationState,
+    status_code=200,
+)
+async def state(
+    simulation: Simulation = Depends(get_simulation),
+) -> SimulationState:
+    """Текущее состояние системы для пошагового режима"""
+    return simulation.state()
+
+
+@simulation_router.post('/simulation/reset', status_code=200)
+async def reset(
+    simulation: Simulation = Depends(get_simulation),
+) -> None:
+    """Сбрасывает модель и накопленную статистику"""
+    simulation.reset()

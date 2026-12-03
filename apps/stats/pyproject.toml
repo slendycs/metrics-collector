@@ -1,0 +1,25 @@
+[project]
+name = "stats"
+version = "0.1.0"
+description = "Statistics and simulation service for Metrics Collector"
+authors = [
+    { name = "Artem Shevchenko", email = "slendycs@yandex.ru" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "models",
+    "fastapi>=0.162.4",
+    "uvicorn>=0.54.0",
+    "pydantic>=2.14.3",
+    "pydantic-settings>=2.16.2",
+]
+
+[project.scripts]
+stats = "stats.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+models = { workspace = true }
