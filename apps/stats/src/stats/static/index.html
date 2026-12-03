@@ -55,8 +55,28 @@
     padding: 18px; box-shadow: var(--shadow); backdrop-filter: blur(8px);
   }
   .panel h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
-  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 18px; align-items: start; }
+  .layout { display: grid; grid-template-columns: 310px 1fr; gap: 18px; align-items: start; }
   @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .config-panel { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding: 14px; }
+  @media (max-width: 1100px) { .config-panel { position: static; max-height: none; } }
+  .config-panel h2 { font-size: 12px; margin: 0 0 8px; }
+  .config-panel label { margin: 5px 0 2px; font-size: 10.5px; }
+  .config-panel input, .config-panel select { padding: 5px 7px; font-size: 12px; border-radius: 7px; }
+  .cfg-section { margin-top: 12px; }
+  .cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 5px; }
+  .cfg-head button { background: transparent; border: 1px dashed var(--line); color: var(--muted); border-radius: 7px; width: 22px; height: 22px; cursor: pointer; line-height: 1; }
+  .cfg-head button:hover { color: var(--accent); border-color: var(--accent); }
+  .cfg-cols { display: grid; gap: 4px; font-size: 9.5px; color: var(--muted); margin-bottom: 3px; }
+  .cfg-cols.src, .cfg-row.src { grid-template-columns: 1.3fr .85fr .6fr .6fr 20px; }
+  .cfg-cols.wrk, .cfg-row.wrk { grid-template-columns: .7fr .9fr .9fr 20px; }
+  .cfg-row { display: grid; gap: 4px; align-items: center; margin-bottom: 4px; }
+  .cfg-row .del { position: static; width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; line-height: 1; }
+  .cfg-row .del:hover { color: var(--danger); border-color: var(--danger); }
+  .cfg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+  .cfg-actions .btn { padding: 8px 10px; font-size: 12px; }
+  .cfg-help { margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .cfg-help summary { cursor: pointer; }
+  .cfg-help p { margin: 6px 0 0; line-height: 1.4; }
   label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
   input[type="number"], input[type="text"], select {
     width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
@@ -291,31 +311,40 @@
   <!-- ==================== ПОШАГОВЫЙ + АВТОМАТИЧЕСКИЙ ==================== -->
   <section id="view-modes" class="hidden">
     <div class="layout">
-      <aside class="panel">
+      <aside class="panel config-panel">
         <h2>Параметры модели</h2>
-        <label>Размер буфера, заявок</label>
-        <input id="cfg-capacity" type="number" min="1" value="10">
-        <h2 style="margin-top:18px">Источники</h2>
-        <div id="sources-form"></div>
-        <button class="btn ghost small" id="add-source" style="margin-top:8px">+ источник</button>
-        <h2 style="margin-top:18px">Приборы</h2>
-        <div id="workers-form"></div>
-        <button class="btn ghost small" id="add-worker" style="margin-top:8px">+ прибор</button>
-        <h2 style="margin-top:18px">Целевые показатели</h2>
         <div class="grid2">
-          <div><label>P отк ≤, %</label><input id="target-p" type="number" min="0" max="100" step="1" value="10"></div>
-          <div><label>K исп ≥, %</label><input id="target-k" type="number" min="0" max="100" step="1" value="90"></div>
+          <div><label>Буфер, заявок</label><input id="cfg-capacity" type="number" min="1" value="10"></div>
+          <div><label>Целевой P отк, %</label><input id="target-p" type="number" min="0" max="100" step="1" value="10"></div>
         </div>
-        <div class="btn-row">
-          <button class="btn ok" id="apply-config" style="flex:1">Применить</button>
+        <div class="grid2" style="margin-top:6px">
+          <div><label>Целевой K исп, %</label><input id="target-k" type="number" min="0" max="100" step="1" value="90"></div>
+        </div>
+
+        <div class="cfg-section">
+          <div class="cfg-head"><span>Источники</span><button id="add-source" title="Добавить источник">+</button></div>
+          <div class="cfg-cols src"><span>имя</span><span>тип</span><span>min</span><span>max</span><span></span></div>
+          <div id="sources-form"></div>
+        </div>
+
+        <div class="cfg-section">
+          <div class="cfg-head"><span>Приборы</span><button id="add-worker" title="Добавить прибор">+</button></div>
+          <div class="cfg-cols wrk"><span>ID</span><span>приор.</span><span>среднее</span><span></span></div>
+          <div id="workers-form"></div>
+        </div>
+
+        <div class="cfg-actions">
+          <button class="btn ok" id="apply-config">Применить</button>
           <button class="btn ghost" id="reset-sim">Сброс</button>
+          <button class="btn warn" id="demo-50">Демо ~50%</button>
+          <button class="btn ghost" id="search-config">Подобрать</button>
         </div>
-        <div class="btn-row">
-          <button class="btn warn" id="demo-50" style="flex:1">Демо ~50% отказов</button>
-          <button class="btn ghost" id="search-config">Подобрать конфигурацию</button>
-        </div>
-        <p class="hint" style="margin-top:12px">Интервал источника — <b>U(min,max)</b> (ИЗ2), время обслуживания — <b>Exp(1/mean)</b> (ПЗ1), приоритет источника — Д2Б4, прибора — Д2П1.</p>
-        <p class="hint">Порог отказа — это <b>требование</b>, а не входной параметр: модель сама считает `P_отк` по числу отказов. Управляйте нагрузкой (числом источников/интервалом), числом приборов, их скоростью и размером буфера. «Подобрать конфигурацию» перебирает варианты под ваши пороги.</p>
+
+        <details class="cfg-help">
+          <summary>Как это работает</summary>
+          <p>Интервал источника — <b>U(min,max)</b> (ИЗ2), обслуживание — <b>Exp(1/mean)</b> (ПЗ1). Приоритет источника — Д2Б4, прибора — Д2П1.</p>
+          <p><b>Порог отказа</b> — это требование, а не входной параметр. Управляйте нагрузкой (число источников и интервал), числом приборов, их скоростью и размером буфера. «Подобрать» перебирает варианты под ваши пороги.</p>
+        </details>
       </aside>
 
       <div>
@@ -469,19 +498,20 @@
   function renderConfigForm() {
     $("#cfg-capacity").value = app.config.buffer_capacity;
     $("#sources-form").innerHTML = app.config.sources.map((s, i) => `
-      <div class="row-item"><button class="del" data-del-source="${i}">×</button>
-        <label>Имя</label><input data-src-name="${i}" value="${esc(s.name)}">
-        <div class="grid2">
-          <div><label>Тип</label><select data-src-type="${i}">${["production","staging","test"].map((t) => `<option value="${t}" ${s.source_type===t?"selected":""}>${t}</option>`).join("")}</select></div>
-          <div><label>Интервал</label><div class="grid2"><input type="number" step="0.1" min="0.1" data-src-min="${i}" value="${s.interval_min}"><input type="number" step="0.1" min="0.1" data-src-max="${i}" value="${s.interval_max}"></div></div>
-        </div></div>`).join("");
+      <div class="cfg-row src">
+        <input data-src-name="${i}" value="${esc(s.name)}" title="Имя источника">
+        <select data-src-type="${i}" title="Тип источника">${["production","staging","test"].map((t) => `<option value="${t}" ${s.source_type===t?"selected":""}>${t}</option>`).join("")}</select>
+        <input type="number" step="0.1" min="0.1" data-src-min="${i}" value="${s.interval_min}" title="Интервал min">
+        <input type="number" step="0.1" min="0.1" data-src-max="${i}" value="${s.interval_max}" title="Интервал max">
+        <button class="del" data-del-source="${i}" title="Удалить">×</button>
+      </div>`).join("");
     $("#workers-form").innerHTML = app.config.workers.map((w, i) => `
-      <div class="row-item"><button class="del" data-del-worker="${i}">×</button>
-        <div class="grid3">
-          <div><label>ID</label><input type="number" min="1" data-wrk-id="${i}" value="${w.worker_id}"></div>
-          <div><label>Приоритет</label><input type="number" min="1" data-wrk-priority="${i}" value="${w.priority}"></div>
-          <div><label>Среднее, с</label><input type="number" min="0.1" step="0.1" data-wrk-mean="${i}" value="${w.mean_service_time}"></div>
-        </div></div>`).join("");
+      <div class="cfg-row wrk">
+        <input type="number" min="1" data-wrk-id="${i}" value="${w.worker_id}" title="ID прибора">
+        <input type="number" min="1" data-wrk-priority="${i}" value="${w.priority}" title="Приоритет">
+        <input type="number" min="0.1" step="0.1" data-wrk-mean="${i}" value="${w.mean_service_time}" title="Среднее время, с">
+        <button class="del" data-del-worker="${i}" title="Удалить">×</button>
+      </div>`).join("");
   }
   function readConfigForm() {
     const cfg = {
