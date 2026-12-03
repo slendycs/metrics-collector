@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from stats.collector import StatsCollector
-from stats.config import get_collector, get_simulation
+from stats.config import get_simulation
 from stats.models import (
+    PrecisionResponse,
     SearchRequest,
     SearchResponse,
     SimulationConfig,
@@ -12,6 +12,8 @@ from stats.models import (
     SimulationStepResponse,
     SimulationStepsRequest,
     SimulationStepsResponse,
+    SummaryResponse,
+    TimelineEvent,
 )
 from stats.search import search_configs
 from stats.simulation import Simulation
@@ -55,20 +57,19 @@ async def step(
 async def steps(
     request: SimulationStepsRequest,
     simulation: Simulation = Depends(get_simulation),
-    collector: StatsCollector = Depends(get_collector),
 ) -> SimulationStepsResponse:
     """Ручной режим: несколько особых событий за один запрос"""
     if not simulation.configured:
         raise HTTPException(409, 'Simulation is not configured')
 
-    before = len(collector.timeline())
+    before = len(simulation.timeline())
     for _ in range(request.count):
         if simulation.state().finished:
             break
         simulation.step()
 
     return SimulationStepsResponse(
-        events=collector.timeline()[before:],
+        events=simulation.timeline()[before:],
         state=simulation.state(),
     )
 
@@ -81,7 +82,6 @@ async def steps(
 async def run(
     request: SimulationRunRequest,
     simulation: Simulation = Depends(get_simulation),
-    collector: StatsCollector = Depends(get_collector),
 ) -> SimulationRunResponse:
     """Автоматический режим: прогон модели до лимита или до точности"""
     if not simulation.configured:
@@ -96,9 +96,45 @@ async def run(
         iterations = []
 
     return SimulationRunResponse(
-        summary=collector.summary(),
+        summary=simulation.summary(),
         iterations=iterations,
     )
+
+
+@simulation_router.get(
+    '/simulation/summary',
+    response_model=SummaryResponse,
+    status_code=200,
+)
+async def simulation_summary(
+    simulation: Simulation = Depends(get_simulation),
+) -> SummaryResponse:
+    """Сводная таблица ОР1 только по имитационной модели"""
+    return simulation.summary()
+
+
+@simulation_router.get(
+    '/simulation/precision',
+    response_model=PrecisionResponse,
+    status_code=200,
+)
+async def simulation_precision(
+    simulation: Simulation = Depends(get_simulation),
+) -> PrecisionResponse:
+    """Оценка числа реализаций только по имитационной модели"""
+    return simulation.precision()
+
+
+@simulation_router.get(
+    '/simulation/timeline',
+    response_model=list[TimelineEvent],
+    status_code=200,
+)
+async def simulation_timeline(
+    simulation: Simulation = Depends(get_simulation),
+) -> list[TimelineEvent]:
+    """Календарь событий только по имитационной модели (ОД3)"""
+    return simulation.timeline()
 
 
 @simulation_router.get(

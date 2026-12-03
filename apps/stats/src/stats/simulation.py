@@ -86,6 +86,23 @@ class Simulation:
     def config(self) -> Optional[SimulationConfig]:
         return self._config
 
+    @property
+    def collector(self) -> StatsCollector:
+        """Сборщик статистики, принадлежащий только этой модели"""
+        return self._collector
+
+    def summary(self):
+        """Сводная таблица ОР1 по этой модели"""
+        return self._collector.summary()
+
+    def timeline(self):
+        """Календарь событий этой модели (ОД3)"""
+        return self._collector.timeline()
+
+    def precision(self):
+        """Оценка числа реализаций по этой модели"""
+        return self._collector.precision()
+
     def configure(self, config: SimulationConfig) -> None:
         """Задаёт параметры модели вручную и перезапускает её"""
         self._config = config

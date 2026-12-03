@@ -15,7 +15,7 @@ from stats.routes import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     collector = create_collector()
-    simulation = create_simulation(collector)
+    simulation = create_simulation(create_collector())
     app.state.collector = collector
     app.state.simulation = simulation
     yield

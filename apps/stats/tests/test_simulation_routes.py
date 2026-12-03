@@ -366,3 +366,138 @@ class TestSimulationRoutes:
 
         with allure.step("Проверить код 422"):
             assert response.status_code == 422
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title(
+        "lifespan создаёт независимые сборщики реального прогона и модели [INTEGRATION]"
+    )
+    async def test_lifespan_separates_collectors(self, app):
+        with allure.step("Сравнить сборщики из состояния приложения"):
+            assert app.state.collector is not app.state.simulation.collector
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title(
+        "Календари и сводки реального прогона и модели не пересекаются [INTEGRATION]"
+    )
+    async def test_real_and_simulation_reports_isolated(
+        self, client, intake_payload, simulation_config
+    ):
+        with allure.step("Записать реальное событие постановки"):
+            response = await client.post("/intake/take", json=intake_payload)
+            assert response.status_code == 200
+
+        with allure.step("Настроить модель и выполнить два шага"):
+            await client.post(
+                "/simulation/configure",
+                json=simulation_config.model_dump(mode="json"),
+            )
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                await client.post("/simulation/steps", json={"count": 2})
+
+        with allure.step("Проверить календарь реального прогона"):
+            real_timeline = (await client.get("/timeline")).json()
+            assert real_timeline
+            assert {event["source_name"] for event in real_timeline} == {
+                "agent-1"
+            }
+
+        with allure.step("Проверить календарь модели"):
+            sim_timeline = (await client.get("/simulation/timeline")).json()
+            assert sim_timeline
+            assert {event["source_name"] for event in sim_timeline} == {"src"}
+
+        with allure.step("Проверить независимость сводок"):
+            real_summary = (await client.get("/summary")).json()
+            sim_summary = (await client.get("/simulation/summary")).json()
+            assert real_summary["generated"] == 1
+            assert [source["name"] for source in real_summary["sources"]] == [
+                "agent-1"
+            ]
+            assert sim_summary["generated"] == 2
+            assert [source["name"] for source in sim_summary["sources"]] == [
+                "src"
+            ]
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title(
+        "POST /simulation/run возвращает сводку модели, а не реального прогона [INTEGRATION]"
+    )
+    async def test_run_returns_model_summary_not_real(
+        self, client, simulation_config
+    ):
+        with allure.step("Настроить модель без реальных событий"):
+            await client.post(
+                "/simulation/configure",
+                json=simulation_config.model_dump(mode="json"),
+            )
+
+        with allure.step("Запустить прогон модели до 4 заявок"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=0.5
+            ):
+                response = await client.post(
+                    "/simulation/run", json={"max_bids": 4}
+                )
+
+        with allure.step("Проверить сводку модели в ответе"):
+            assert response.status_code == 200
+            summary = response.json()["summary"]
+            assert summary["generated"] == 4
+            assert [source["name"] for source in summary["sources"]] == ["src"]
+
+        with allure.step("Проверить пустой реальный прогон и непустую модель"):
+            real_summary = (await client.get("/summary")).json()
+            sim_summary = (await client.get("/simulation/summary")).json()
+            assert real_summary["generated"] == 0
+            assert sim_summary["generated"] == 4
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    @allure.title(
+        "GET /simulation/precision считает точность по модели, а не по реалу [INTEGRATION]"
+    )
+    async def test_simulation_precision_reflects_model(self, client):
+        with allure.step("Настроить узкий буфер, дающий отказы"):
+            config = {
+                "sources": [
+                    {
+                        "name": "src",
+                        "source_type": "test",
+                        "interval_min": 1.0,
+                        "interval_max": 2.0,
+                    }
+                ],
+                "workers": [
+                    {"worker_id": 1, "priority": 1, "mean_service_time": 100.0}
+                ],
+                "buffer_capacity": 1,
+            }
+            await client.post("/simulation/configure", json=config)
+
+        with allure.step("Запустить прогон модели до 5 заявок"):
+            with patch(
+                "stats.simulation.random.uniform", return_value=1.0
+            ), patch(
+                "stats.simulation.random.expovariate", return_value=100.0
+            ):
+                await client.post("/simulation/run", json={"max_bids": 5})
+
+        with allure.step("Проверить точность модели"):
+            response = await client.get("/simulation/precision")
+            assert response.status_code == 200
+            body = response.json()
+            assert body["n_current"] == 5
+            assert body["p_current"] > 0.0
+
+        with allure.step("Проверить, что реальная точность осталась пустой"):
+            real = (await client.get("/precision")).json()
+            assert real["n_current"] == 0

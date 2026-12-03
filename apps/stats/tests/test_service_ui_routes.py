@@ -40,6 +40,14 @@ class TestServiceUiRoutes:
             assert "k-generated" in body
             assert "k-pulled" in body
 
+        with allure.step("Проверить адреса вкладки имитационной модели"):
+            assert "/simulation/timeline" in body
+            assert "/simulation/summary" in body
+            assert "/simulation/precision" in body
+
+        with allure.step("Проверить адреса вкладки реального прогона"):
+            assert "/live/state" in body
+
     @pytest.mark.integration
     @pytest.mark.asyncio
     @allure.title("GET / и GET /ui отдают один и тот же интерфейс [INTEGRATION]")

@@ -541,3 +541,62 @@ class TestSimulation:
                 if slot.bid_id is not None
             ]
             assert state.buffer == occupied
+
+    @pytest.mark.unit
+    @allure.title("collector возвращает внедрённый сборщик статистики [UNIT]")
+    def test_collector_property_returns_injected(
+        self, simulation: Simulation, collector: StatsCollector
+    ):
+        with allure.step("Сравнить свойство collector с внедрённым сборщиком"):
+            assert simulation.collector is collector
+
+    @pytest.mark.unit
+    @allure.title(
+        "summary, timeline и precision делегируют своему сборщику [UNIT]"
+    )
+    def test_reports_delegate_to_own_collector(
+        self, simulation: Simulation, collector: StatsCollector
+    ):
+        with allure.step("Записать в сборщик принятую и отклонённую заявки"):
+            collector.record_intake(
+                1, 1, "agent-1", ServerTypes.TEST, True, 0, at=0.0
+            )
+            collector.record_intake(
+                2, 2, "agent-1", ServerTypes.TEST, False, None, at=1.0
+            )
+
+        with allure.step("Получить отчёты через методы модели"):
+            summary = simulation.summary()
+            timeline = simulation.timeline()
+            precision = simulation.precision()
+
+        with allure.step("Проверить делегирование сборщику модели"):
+            assert summary == collector.summary()
+            assert summary.generated == 2
+            assert summary.rejected == 1
+            assert timeline == collector.timeline()
+            assert precision == collector.precision()
+            assert precision.n_current == 2
+
+    @pytest.mark.unit
+    @allure.title("configure пересоздаёт модель с пустыми timeline и summary [UNIT]")
+    def test_configure_resets_to_empty_model(
+        self,
+        simulation: Simulation,
+        collector: StatsCollector,
+        simulation_config: SimulationConfig,
+    ):
+        with allure.step("Накопить статистику в сборщике до настройки"):
+            collector.record_intake(
+                1, 1, "old", ServerTypes.TEST, True, 0, at=0.0
+            )
+            assert simulation.timeline()
+
+        with allure.step("Настроить модель"):
+            simulation.configure(simulation_config)
+
+        with allure.step("Проверить пустые отчёты новой модели"):
+            assert simulation.timeline() == []
+            summary = simulation.summary()
+            assert summary.generated == 0
+            assert summary.sources == []

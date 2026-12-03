@@ -47,7 +47,7 @@
 | `intake` (ДП) | `POST /collect`, `GET /health` | Создаёт `Bid`, ставит в буфер (Д1ОЗ3/Д1ОО5), уведомляет статистику |
 | `dispatcher` (ДВ) | `POST /register`, `POST /update-status`, `GET /workers`, `GET /health` | Выбирает заявку из буфера (Д2Б4) и ставит на первый свободный воркер (Д2П1) |
 | `worker` | `POST /process`, `GET /health` | Принимает заявку (202) или отвечает 409, обслуживает её в режиме `emulated`/`hybrid`/`real`, пишет метрики в InfluxDB, при аномалии создаёт инцидент PagerDuty |
-| `stats` | `POST /intake/take`, `POST /webhooks/reject`, `POST /task-status`, `GET /summary`, `GET /precision`, `GET /timeline`, `GET /live/state`, `POST /reset`, `POST /simulation/*`, `GET /` | Собирает статистику (ОР1, ОД3), содержит имитационную модель и веб-интерфейс |
+| `stats` | `POST /intake/take`, `POST /webhooks/reject`, `POST /task-status`, `GET /summary`, `GET /precision`, `GET /timeline`, `GET /live/state`, `POST /reset`, `POST /simulation/*`, `GET /simulation/summary`, `GET /simulation/precision`, `GET /simulation/timeline`, `GET /` | Собирает статистику (ОР1, ОД3), содержит имитационную модель и веб-интерфейс |
 | `influxdb` | HTTP API v2 | Хранит метрики, записанные воркерами (line protocol) |
 
 ## Запуск
@@ -111,6 +111,9 @@ uv run pytest
   `stored` / `buffer_reject` (постановка в буфер / отказ Д1ОО5),
   `pulled` (выборка из буфера, Д2Б4), `taken` (отправка на прибор, Д2П1),
   `done` (обслуживание завершено), `tech_reject` (техпотеря).
+- Статистика модели и реального прогона **изолирована**: `/summary`,
+  `/precision`, `/timeline` — только реальные события; `/simulation/summary`,
+  `/simulation/precision`, `/simulation/timeline` — только модель.
 
 Пример: сценарий с вероятностью отказа около 50 % задаётся конфигурацией
 из 3 источников, 1 прибора и буфера на 5 заявок.

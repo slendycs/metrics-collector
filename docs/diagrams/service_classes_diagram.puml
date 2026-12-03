@@ -403,6 +403,9 @@ package "StatisticsService" {
     +steps(request: SimulationStepsRequest): SimulationStepsResponse
     +run(request: SimulationRunRequest): SimulationRunResponse
     +search(request: SearchRequest): SearchResponse
+    +simulation_summary(): SummaryResponse
+    +simulation_precision(): PrecisionResponse
+    +simulation_timeline(): list<TimelineEvent>
     +state(): SimulationState
     +reset_simulation(): None
     +live_workers(): LiveWorkersResponse
@@ -482,6 +485,10 @@ package "StatisticsService" {
     +step(): SimulationStepResponse
     +run(max_bids: Optional<int>, max_time: Optional<float>): None
     +run_until_precise(max_iterations: int, start_n: int): list<SimulationIteration>
+    +summary(): SummaryResponse
+    +timeline(): list<TimelineEvent>
+    +precision(): PrecisionResponse
+    +collector: StatsCollector
     +state(): SimulationState
     -_handle_arrival(index: int): None
     -_handle_complete(worker_id: int): None
