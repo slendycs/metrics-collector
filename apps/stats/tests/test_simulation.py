@@ -299,8 +299,14 @@ class TestSimulation:
                     max_iterations=5, start_n=100
                 )
 
-        with allure.step("Проверить нулевую вероятность и удвоение n"):
-            assert [iteration.n for iteration in iterations] == [100, 200]
+        with allure.step("Проверить нулевую вероятность и последовательное удвоение n"):
+            assert [iteration.n for iteration in iterations] == [
+                100,
+                200,
+                400,
+                800,
+                1600,
+            ]
             assert all(iteration.p == pytest.approx(0.0) for iteration in iterations)
             assert all(
                 iteration.n_next is None for iteration in iterations

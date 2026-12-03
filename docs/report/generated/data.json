@@ -1,0 +1,613 @@
+{
+  "configs": [
+    {
+      "n_src": 3,
+      "n_wrk": 1,
+      "cap": 5,
+      "mean": 2.0,
+      "lam": 1.2,
+      "mu": 0.5,
+      "rho": 2.4,
+      "p": 0.5700859828034394,
+      "t_max": 22.727948847267488,
+      "t_avg": 10.604249573488984,
+      "k_min": 0.9996485348384448,
+      "cost": 85000,
+      "ok": false
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 1,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 1.6,
+      "mu": 0.5,
+      "rho": 3.2,
+      "p": 0.6881935419374188,
+      "t_max": 70.44322363187786,
+      "t_avg": 21.265550092830093,
+      "k_min": 0.9998497963986448,
+      "cost": 110000,
+      "ok": false
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 2,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 1.6,
+      "mu": 1.0,
+      "rho": 1.6,
+      "p": 0.3807857642707188,
+      "t_max": 31.624560923591215,
+      "t_avg": 10.687004323183631,
+      "k_min": 0.9996657450867674,
+      "cost": 170000,
+      "ok": false
+    },
+    {
+      "n_src": 3,
+      "n_wrk": 2,
+      "cap": 8,
+      "mean": 1.65,
+      "lam": 1.2,
+      "mu": 1.2121212121212122,
+      "rho": 0.99,
+      "p": 0.0623875224955009,
+      "t_max": 8.460179795921743,
+      "t_avg": 4.656134847800194,
+      "k_min": 0.9173353151164501,
+      "cost": 190000,
+      "ok": true
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 3,
+      "cap": 10,
+      "mean": 1.8,
+      "lam": 1.6,
+      "mu": 1.6666666666666665,
+      "rho": 0.9600000000000002,
+      "p": 0.028491452564230732,
+      "t_max": 8.074791235542843,
+      "t_avg": 4.081361930178615,
+      "k_min": 0.9078888778563244,
+      "cost": 245000,
+      "ok": true
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 3,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 1.6,
+      "mu": 1.5,
+      "rho": 1.0666666666666667,
+      "p": 0.09667099870038988,
+      "t_max": 13.751632341807566,
+      "t_avg": 5.904996689614705,
+      "k_min": 0.9672086068668229,
+      "cost": 230000,
+      "ok": true
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 3,
+      "cap": 20,
+      "mean": 2.0,
+      "lam": 1.6,
+      "mu": 1.5,
+      "rho": 1.0666666666666667,
+      "p": 0.06648005598320504,
+      "t_max": 31.83091146697114,
+      "t_avg": 10.613661702172543,
+      "k_min": 0.9859833972775721,
+      "cost": 280000,
+      "ok": true
+    },
+    {
+      "n_src": 4,
+      "n_wrk": 4,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 1.6,
+      "mu": 2.0,
+      "rho": 0.8,
+      "p": 0.001599520143956813,
+      "t_max": 3.2790280029260916,
+      "t_avg": 2.5835850370873548,
+      "k_min": 0.6857501230888524,
+      "cost": 290000,
+      "ok": false
+    },
+    {
+      "n_src": 5,
+      "n_wrk": 3,
+      "cap": 10,
+      "mean": 1.5,
+      "lam": 2.0,
+      "mu": 2.0,
+      "rho": 1.0,
+      "p": 0.04768092762894842,
+      "t_max": 9.23661633813425,
+      "t_avg": 3.823027121549783,
+      "k_min": 0.9351665206431338,
+      "cost": 290000,
+      "ok": true
+    },
+    {
+      "n_src": 5,
+      "n_wrk": 4,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 2.0,
+      "mu": 2.0,
+      "rho": 1.0,
+      "p": 0.0468812475009996,
+      "t_max": 8.876509991101948,
+      "t_avg": 4.149431587069522,
+      "k_min": 0.9252077249419577,
+      "cost": 290000,
+      "ok": true
+    },
+    {
+      "n_src": 6,
+      "n_wrk": 4,
+      "cap": 10,
+      "mean": 2.0,
+      "lam": 2.4,
+      "mu": 2.0,
+      "rho": 1.2,
+      "p": 0.16491754122938532,
+      "t_max": 11.060351060531653,
+      "t_avg": 5.435145292885785,
+      "k_min": 0.9908413686866162,
+      "cost": 290000,
+      "ok": false
+    }
+  ],
+  "optimum": {
+    "total_time": 6223.857056656792,
+    "generated": 10003,
+    "rejected": 285,
+    "p_reject": 0.028491452564230732,
+    "sources": [
+      {
+        "name": "agent-1",
+        "source_type": "production",
+        "generated": 2511,
+        "rejected": 77,
+        "served": 2434,
+        "p_reject": 0.030665073675826365,
+        "t_wait": 0.6062145442030168,
+        "t_service": 1.820427344182632,
+        "t_total": 2.4266418883856486,
+        "d_wait": 0.8454919807297205,
+        "d_service": 3.309450863346795
+      },
+      {
+        "name": "agent-2",
+        "source_type": "staging",
+        "generated": 2492,
+        "rejected": 68,
+        "served": 2424,
+        "p_reject": 0.027287319422150885,
+        "t_wait": 1.5761995632607702,
+        "t_service": 1.8293946201888227,
+        "t_total": 3.405594183449593,
+        "d_wait": 6.584852895298668,
+        "d_service": 3.4131458060878708
+      },
+      {
+        "name": "agent-3",
+        "source_type": "test",
+        "generated": 2504,
+        "rejected": 66,
+        "served": 2438,
+        "p_reject": 0.026357827476038338,
+        "t_wait": 6.317681891274343,
+        "t_service": 1.7571093442685006,
+        "t_total": 8.074791235542843,
+        "d_wait": 182.72130385264808,
+        "d_service": 3.3271289861234727
+      },
+      {
+        "name": "agent-4",
+        "source_type": "production",
+        "generated": 2496,
+        "rejected": 74,
+        "served": 2422,
+        "p_reject": 0.029647435897435896,
+        "t_wait": 0.6767598391871795,
+        "t_service": 1.7416605741491975,
+        "t_total": 2.418420413336377,
+        "d_wait": 1.1235408112003602,
+        "d_service": 3.0376108038872975
+      }
+    ],
+    "workers": [
+      {
+        "worker_id": 1,
+        "served": 3302,
+        "busy_time": 5902.555786622178,
+        "utilization": 0.9483758596783705
+      },
+      {
+        "worker_id": 2,
+        "served": 3276,
+        "busy_time": 5814.380821265699,
+        "utilization": 0.934208605425291
+      },
+      {
+        "worker_id": 3,
+        "served": 3140,
+        "busy_time": 5650.570599106301,
+        "utilization": 0.9078888778563244
+      }
+    ]
+  },
+  "iterations": [
+    {
+      "n": 100,
+      "p": 0.0,
+      "n_next": null
+    },
+    {
+      "n": 200,
+      "p": 0.0,
+      "n_next": null
+    },
+    {
+      "n": 400,
+      "p": 0.022332506203473945,
+      "n_next": 11818
+    },
+    {
+      "n": 11818,
+      "p": 0.03299213264529228,
+      "n_next": 7913
+    },
+    {
+      "n": 7913,
+      "p": 0.031455280444669026,
+      "n_next": 8312
+    }
+  ],
+  "timeline": [
+    {
+      "at": 1.4525475217735058,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 1,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 1.4525475217735058,
+      "kind": "taken",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 1,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.0
+    },
+    {
+      "at": 1.971498294499487,
+      "kind": "stored",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 2,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 2.669856381776134,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 3,
+      "seq": null,
+      "slot": 1,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 3.5575387579153595,
+      "kind": "done",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 1,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 2.1049912361418537
+    },
+    {
+      "at": 3.5575387579153595,
+      "kind": "taken",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 2,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 1.5860404634158725
+    },
+    {
+      "at": 3.6770364838719614,
+      "kind": "done",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 2,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 0.11949772595660191
+    },
+    {
+      "at": 3.6770364838719614,
+      "kind": "taken",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 3,
+      "seq": null,
+      "slot": 1,
+      "worker_id": 1,
+      "value": 1.0071801020958273
+    },
+    {
+      "at": 4.579144307419554,
+      "kind": "stored",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 4,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 4.766923132513891,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 5,
+      "seq": null,
+      "slot": 1,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 5.093297155666467,
+      "kind": "done",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 3,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 1.4162606717945057
+    },
+    {
+      "at": 5.093297155666467,
+      "kind": "taken",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 4,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.5141528482469129
+    },
+    {
+      "at": 5.238127648457155,
+      "kind": "done",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 4,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 0.14483049279068805
+    },
+    {
+      "at": 5.238127648457155,
+      "kind": "taken",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 5,
+      "seq": null,
+      "slot": 1,
+      "worker_id": 1,
+      "value": 0.4712045159432643
+    },
+    {
+      "at": 5.428316683935778,
+      "kind": "done",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 5,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 0.19018903547862287
+    },
+    {
+      "at": 5.691631282745509,
+      "kind": "stored",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 6,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 5.691631282745509,
+      "kind": "taken",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 6,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.0
+    },
+    {
+      "at": 6.796730072352674,
+      "kind": "done",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 6,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 1.1050987896071653
+    },
+    {
+      "at": 7.067860183501049,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 7,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 7.067860183501049,
+      "kind": "taken",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 7,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.0
+    },
+    {
+      "at": 7.332186467199313,
+      "kind": "done",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 7,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 0.2643262836982645
+    },
+    {
+      "at": 8.737577077322092,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 8,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 8.737577077322092,
+      "kind": "taken",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 8,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.0
+    },
+    {
+      "at": 9.172187656761622,
+      "kind": "stored",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 9,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 10.712255054360913,
+      "kind": "done",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 8,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 1.9746779770388212
+    },
+    {
+      "at": 10.712255054360913,
+      "kind": "taken",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 9,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 1.540067397599291
+    },
+    {
+      "at": 11.722871713988477,
+      "kind": "done",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 9,
+      "seq": null,
+      "slot": null,
+      "worker_id": 1,
+      "value": 1.0106166596275639
+    },
+    {
+      "at": 11.903496502614118,
+      "kind": "stored",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 10,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    },
+    {
+      "at": 11.903496502614118,
+      "kind": "taken",
+      "source_name": "agent-1",
+      "source_type": "production",
+      "bid_id": 10,
+      "seq": null,
+      "slot": 0,
+      "worker_id": 1,
+      "value": 0.0
+    },
+    {
+      "at": 12.58070390469311,
+      "kind": "stored",
+      "source_name": "agent-2",
+      "source_type": "staging",
+      "bid_id": 11,
+      "seq": null,
+      "slot": 0,
+      "worker_id": null,
+      "value": null
+    }
+  ],
+  "demo50": {
+    "p": 0.5700859828034394,
+    "t_total": 8299.303470902807,
+    "k": 0.9996485348384448
+  }
+}

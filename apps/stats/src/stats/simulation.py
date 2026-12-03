@@ -130,8 +130,13 @@ class Simulation:
         self,
         max_iterations: int = 20,
         start_n: int = 100,
+        max_n: int = 1_000_000,
     ) -> list[SimulationIteration]:
-        """Итерационный подбор числа реализаций до заданной точности"""
+        """Итерационный подбор числа реализаций до заданной точности
+
+        Если отказов нет (p = 0), формула неприменима, поэтому N удваивается,
+        пока не появятся отказы или не будет достигнут предел `max_n`.
+        """
         iterations: list[SimulationIteration] = []
         n = start_n
         previous: Optional[float] = None
@@ -145,12 +150,14 @@ class Simulation:
                 SimulationIteration(n=n, p=p, n_next=n_next)
             )
 
-            if previous is not None and self._collector.checker.is_precise(previous, p):
+            if previous is not None and previous > 0.0 and self._collector.checker.is_precise(previous, p):
                 break
 
             previous = p
             if n_next is None:
-                n = n * 2
+                if n >= max_n:
+                    break
+                n = min(n * 2, max_n)
             else:
                 n = n_next
 
